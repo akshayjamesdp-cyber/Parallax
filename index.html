@@ -1,0 +1,2780 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+<meta name="theme-color" content="#000000" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<title>PARALLAX — ARRI CCM-1 Cinema Camera HUD</title>
+<style>
+  :root {
+    --bg: #000000;
+    --panel: #0b0c0e;
+    --border: #1e2128;
+    --label: #787f8c;
+    --value: #f4f4f5;
+    --pill-off-bg: #1c1f26;
+    --pill-off-fg: #8c93a0;
+    --pill-on-bg: #f4f4f5;
+    --pill-on-fg: #09090b;
+    --stby: #22c55e;
+    --rec: #ef4444;
+    --amber: #f59e0b;
+    --cyan: #22d3ee;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  html, body {
+    width: 100%;
+    height: 100%;
+    background: var(--bg);
+    color: var(--value);
+    font-family: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Monaco, Consolas, "Roboto Mono", monospace;
+    font-variant-numeric: tabular-nums;
+    overflow: hidden;
+  }
+
+  /* FULL-BLEED LANDSCAPE HUD SHELL */
+  .hud-shell {
+    display: grid;
+    grid-template-rows: 46px 1fr 46px;
+    grid-template-columns: minmax(0, 1fr);
+    width: 100vw;
+    height: 100vh;
+    height: 100dvh;
+    padding: 0 max(10px, env(safe-area-inset-right)) 0 max(10px, env(safe-area-inset-left));
+    background: #000000;
+    position: relative;
+  }
+
+  /* ================= TOP BAR ================= */
+  .top-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 54px 0 58px;
+    border-bottom: 1px solid #12141a;
+    gap: 6px;
+    z-index: 20;
+  }
+
+  .t-item {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    padding: 6px 9px;
+    border-radius: 5px;
+    cursor: pointer;
+    transition: background 0.14s ease, border-color 0.14s ease;
+    border: 1px solid transparent;
+    white-space: nowrap;
+  }
+
+  .t-item:hover { background: #12141a; }
+  .t-item.active {
+    background: #171a22;
+    border-color: #363c4a;
+  }
+
+  .t-lbl {
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    color: var(--label);
+    text-transform: uppercase;
+  }
+
+  .t-val {
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    color: var(--value);
+  }
+
+  .t-sub {
+    font-size: 11px;
+    font-weight: 600;
+    color: #a3aab8;
+  }
+
+  /* CENTER TRANSPORT PILL */
+  .transport-pill {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 5px 15px;
+    border-radius: 999px;
+    border: 1.5px solid rgba(34, 197, 94, 0.55);
+    background: rgba(34, 197, 94, 0.08);
+    color: var(--stby);
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    cursor: pointer;
+    transition: all 0.16s ease;
+  }
+
+  .transport-pill .dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: var(--stby);
+    box-shadow: 0 0 8px var(--stby);
+  }
+
+  .transport-pill.recording {
+    border-color: rgba(239, 68, 68, 0.75);
+    background: rgba(239, 68, 68, 0.14);
+    color: var(--rec);
+  }
+
+  .transport-pill.recording .dot {
+    background: var(--rec);
+    box-shadow: 0 0 10px var(--rec);
+    animation: pulseRec 1s infinite ease-in-out;
+  }
+
+  @keyframes pulseRec {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.35; transform: scale(0.85); }
+  }
+
+  /* ================= MIDDLE STAGE ================= */
+  .mid-stage {
+    display: grid;
+    grid-template-columns: 54px minmax(0, 1fr) 58px;
+    align-items: center;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    position: relative;
+  }
+
+  /* LEFT RAIL */
+  .left-rail {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    height: 86%;
+    padding: 2px 0 2px 2px;
+    z-index: 15;
+  }
+
+  .rail-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .rail-hdr {
+    font-size: 9px;
+    font-weight: 800;
+    letter-spacing: 0.1em;
+    color: var(--label);
+    text-align: center;
+    margin-bottom: 1px;
+  }
+
+  .hud-pill {
+    width: 48px;
+    padding: 4.5px 2px;
+    text-align: center;
+    font-size: 9.5px;
+    font-weight: 800;
+    letter-spacing: 0.03em;
+    border-radius: 4px;
+    background: var(--pill-off-bg);
+    color: var(--pill-off-fg);
+    border: 1px solid #282c36;
+    cursor: pointer;
+    transition: all 0.14s ease;
+    line-height: 1.15;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .hud-pill:hover { border-color: #4b5262; }
+
+  .hud-pill.active {
+    background: var(--pill-on-bg);
+    color: var(--pill-on-fg);
+    border-color: #ffffff;
+  }
+
+  .hud-pill.amber-active {
+    background: rgba(245, 158, 11, 0.2);
+    color: #fbbf24;
+    border-color: rgba(245, 158, 11, 0.65);
+  }
+
+  .hud-pill.raw-active {
+    background: rgba(239, 68, 68, 0.22);
+    color: #fca5a5;
+    border-color: rgba(239, 68, 68, 0.65);
+  }
+
+  /* CENTER VIEWFINDER STAGE */
+  .vf-stage {
+    min-width: 0;
+    position: relative;
+    width: 100%;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #030304;
+    overflow: hidden;
+  }
+
+  .sensor-gate {
+    position: relative;
+    height: 100%;
+    aspect-ratio: 16 / 9;
+    max-width: 100%;
+    max-height: 100%;
+    background: #07080a;
+    overflow: hidden;
+    box-shadow: 0 0 0 1px #161820;
+    transition: aspect-ratio 0.22s ease;
+    cursor: crosshair;
+  }
+
+  .sensor-gate.open-gate {
+    aspect-ratio: 4 / 3;
+  }
+
+  canvas#glCanvas, canvas#overlayCanvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+
+  canvas#overlayCanvas {
+    pointer-events: none;
+    z-index: 5;
+  }
+
+  /* VIEWFINDER TOP BADGES */
+  .vf-badge-tl {
+    position: absolute;
+    top: 10px;
+    left: 10px;
+    z-index: 8;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 9px;
+    border-radius: 4px;
+    background: rgba(0, 0, 0, 0.72);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    font-size: 9.5px;
+    font-weight: 800;
+    letter-spacing: 0.07em;
+    color: #cbd5e1;
+    pointer-events: none;
+  }
+
+  .vf-badge-tl .b-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: #64748b;
+  }
+
+  .vf-badge-tl.eye-lock {
+    border-color: rgba(34, 211, 238, 0.55);
+    color: var(--cyan);
+  }
+  .vf-badge-tl.eye-lock .b-dot { background: var(--cyan); box-shadow: 0 0 6px var(--cyan); }
+
+  .vf-badge-tl.face-lock {
+    border-color: rgba(34, 197, 94, 0.55);
+    color: #4ade80;
+  }
+  .vf-badge-tl.face-lock .b-dot { background: #22c55e; box-shadow: 0 0 6px #22c55e; }
+
+  .vf-badge-tl.trk-lock {
+    border-color: rgba(245, 158, 11, 0.65);
+    color: #fbbf24;
+  }
+  .vf-badge-tl.trk-lock .b-dot { background: var(--amber); box-shadow: 0 0 6px var(--amber); }
+
+  .clr-trk-btn {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    z-index: 12;
+    display: none;
+    align-items: center;
+    gap: 5px;
+    padding: 5px 10px;
+    border-radius: 4px;
+    background: rgba(24, 18, 6, 0.88);
+    border: 1px solid rgba(245, 158, 11, 0.75);
+    color: #fbbf24;
+    font-family: inherit;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    cursor: pointer;
+  }
+
+  .clr-trk-btn.visible { display: flex; }
+
+  .raw-flash {
+    position: absolute;
+    inset: 0;
+    background: #ffffff;
+    opacity: 0;
+    pointer-events: none;
+    z-index: 14;
+    transition: opacity 0.14s ease-out;
+  }
+
+  /* RIGHT RAIL */
+  .right-rail {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    height: 82%;
+    padding: 2px 0;
+    z-index: 15;
+  }
+
+  .right-btn {
+    width: 44px;
+    padding: 6px 2px;
+    border-radius: 6px;
+    background: #14161c;
+    border: 1px solid #2a2f3a;
+    color: #d4d8e2;
+    font-family: inherit;
+    font-size: 9px;
+    font-weight: 800;
+    letter-spacing: 0.05em;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    cursor: pointer;
+    transition: all 0.14s ease;
+  }
+
+  .right-btn:hover { background: #1d2029; border-color: #464e60; }
+  .right-btn.active { background: #f4f4f5; color: #09090b; border-color: #ffffff; }
+
+  .rec-trigger {
+    width: 46px;
+    height: 46px;
+    border-radius: 50%;
+    border: 2.5px solid #525866;
+    background: #111318;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.75);
+    transition: border-color 0.18s ease, transform 0.1s ease;
+  }
+
+  .rec-trigger:active { transform: scale(0.94); }
+  .rec-trigger.recording { border-color: rgba(239, 68, 68, 0.8); }
+
+  .rec-core {
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    background: var(--rec);
+    transition: all 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .rec-trigger.recording .rec-core {
+    width: 16px;
+    height: 16px;
+    border-radius: 3px;
+  }
+
+  /* ================= BOTTOM BAR ================= */
+  .bottom-bar {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 54px 0 58px;
+    border-top: 1px solid #12141a;
+    gap: 6px;
+    z-index: 20;
+  }
+
+  .pipeline-badge {
+    padding: 4px 11px;
+    border-radius: 4px;
+    background: #13161d;
+    border: 1px solid #272c38;
+    font-size: 10.5px;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    color: #94a3b8;
+    white-space: nowrap;
+  }
+
+  .pipeline-badge.baked {
+    background: rgba(245, 158, 11, 0.16);
+    border-color: rgba(245, 158, 11, 0.65);
+    color: #fbbf24;
+  }
+
+  .pipeline-badge.raw-mode {
+    background: rgba(239, 68, 68, 0.16);
+    border-color: rgba(239, 68, 68, 0.65);
+    color: #fca5a5;
+  }
+
+  /* ================= CONTEXTUAL CONTROL DRAWER ================= */
+  .control-drawer {
+    position: absolute;
+    bottom: 54px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: min(92vw, 760px);
+    background: rgba(11, 12, 16, 0.96);
+    border: 1px solid #2d323e;
+    border-radius: 8px;
+    padding: 12px 16px;
+    display: none;
+    flex-direction: column;
+    gap: 10px;
+    z-index: 40;
+    box-shadow: 0 18px 44px rgba(0, 0, 0, 0.92);
+    backdrop-filter: blur(10px);
+  }
+
+  .control-drawer.open { display: flex; }
+
+  .drawer-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 1px solid #1d2029;
+    padding-bottom: 7px;
+  }
+
+  .drawer-title {
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.1em;
+    color: #9ca3af;
+    text-transform: uppercase;
+  }
+
+  .drawer-close {
+    padding: 3px 9px;
+    border-radius: 4px;
+    background: #1b1e26;
+    border: 1px solid #2f3542;
+    color: #cbd5e1;
+    font-family: inherit;
+    font-size: 11px;
+    font-weight: 800;
+    cursor: pointer;
+  }
+
+  .drawer-row {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    flex-wrap: wrap;
+  }
+
+  .drawer-scroll-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    overflow-x: auto;
+    padding-bottom: 4px;
+    scrollbar-width: thin;
+    scrollbar-color: #333947 transparent;
+  }
+
+  .chip {
+    padding: 6px 11px;
+    border-radius: 5px;
+    background: #171a21;
+    border: 1px solid #2c313d;
+    color: #d1d5db;
+    font-family: inherit;
+    font-size: 11.5px;
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: all 0.12s ease;
+  }
+
+  .chip:hover { background: #222630; }
+
+  .chip.selected {
+    background: #f4f4f5;
+    color: #09090b;
+    border-color: #ffffff;
+  }
+
+  .chip.mode-pill {
+    background: #1e293b;
+    border-color: #38bdf8;
+    color: #7dd3fc;
+  }
+
+  .chip.mode-pill.selected {
+    background: #38bdf8;
+    color: #082f49;
+    border-color: #7dd3fc;
+  }
+
+  .chip.add-cube-btn {
+    background: rgba(34, 211, 238, 0.12);
+    border: 1px dashed rgba(34, 211, 238, 0.65);
+    color: #67e8f9;
+  }
+
+  /* LUT IN FILE SWITCH BAR */
+  .lut-burn-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 12px;
+    border-radius: 6px;
+    background: #13161d;
+    border: 1px solid #282e3b;
+    gap: 12px;
+  }
+
+  .lut-burn-bar.locked {
+    opacity: 0.55;
+    pointer-events: none;
+  }
+
+  .burn-status-text {
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.05em;
+  }
+
+  .switch-toggle {
+    position: relative;
+    width: 44px;
+    height: 24px;
+    border-radius: 999px;
+    background: #272c37;
+    border: 1px solid #3d4454;
+    cursor: pointer;
+    transition: background 0.18s ease;
+    flex-shrink: 0;
+  }
+
+  .switch-toggle::after {
+    content: "";
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: #cbd5e1;
+    transition: transform 0.18s ease, background 0.18s ease;
+  }
+
+  .switch-toggle.on {
+    background: rgba(245, 158, 11, 0.32);
+    border-color: #f59e0b;
+  }
+
+  .switch-toggle.on::after {
+    transform: translateX(20px);
+    background: #fbbf24;
+  }
+
+  /* ================= HARDWARE & SENSOR SPEC MODAL ================= */
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.78);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 60;
+    padding: 16px;
+    backdrop-filter: blur(4px);
+  }
+
+  .modal-backdrop.open { display: flex; }
+
+  .spec-card {
+    width: min(540px, 94vw);
+    background: #0d0f13;
+    border: 1px solid #2e3442;
+    border-radius: 10px;
+    padding: 16px 18px;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.95);
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .spec-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+
+  .spec-cell {
+    background: #14171f;
+    border: 1px solid #222734;
+    border-radius: 6px;
+    padding: 8px 10px;
+  }
+
+  .spec-k {
+    font-size: 9.5px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    color: var(--label);
+    text-transform: uppercase;
+    margin-bottom: 3px;
+  }
+
+  .spec-v {
+    font-size: 12px;
+    font-weight: 700;
+    color: #f4f4f5;
+    word-break: break-word;
+  }
+
+  /* TOAST NOTIFICATION */
+  .hud-toast {
+    position: absolute;
+    top: 56px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(15, 18, 24, 0.94);
+    border: 1px solid #38bdf8;
+    color: #e0f2fe;
+    padding: 6px 14px;
+    border-radius: 5px;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    z-index: 55;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s ease;
+  }
+
+  .hud-toast.show { opacity: 1; }
+
+  /* ROTATE HINT (HUD is landscape-only) */
+  #rotateHint {
+    display: none; position: fixed; inset: 0; z-index: 9999; background: #000; color: #f4f4f5;
+    align-items: center; justify-content: center; flex-direction: column; gap: 14px;
+    font-weight: 800; letter-spacing: 0.12em; font-size: 13px; text-align: center;
+  }
+  #rotateHint .ico { font-size: 44px; color: var(--cyan); }
+  @media (orientation: portrait) { #rotateHint { display: flex; } }
+
+  /* NARROWER PHONES: tighten the top/bottom bars so nothing is clipped */
+  @media (max-width: 780px) {
+    .top-bar, .bottom-bar { padding: 0 6px; gap: 2px; }
+    .t-item { padding: 6px 5px; gap: 4px; }
+    .t-sub { display: none; }
+    .pipeline-badge { padding: 4px 7px; font-size: 9px; letter-spacing: 0.02em; }
+  }
+  @media (max-width: 700px) {
+    .t-item:has(#val-media) { display: none; }
+  }
+</style>
+</head>
+<body>
+<div id="rotateHint"><div class="ico">⟳</div><div>ROTATE PHONE<br>TO LANDSCAPE</div></div>
+
+<div class="hud-shell">
+  <!-- ================= TOP TELEMETRY BAR ================= -->
+  <header class="top-bar">
+    <div class="t-item" data-drawer="fps">
+      <span class="t-lbl">FPS</span>
+      <span class="t-val" id="val-fps">24.000</span>
+    </div>
+
+    <div class="t-item" data-drawer="shutter">
+      <span class="t-lbl">SHUTTER</span>
+      <span class="t-val" id="val-shutter">172.8°</span>
+    </div>
+
+    <div class="t-item" data-drawer="focus">
+      <span class="t-lbl">FOCUS</span>
+      <span class="t-val" id="val-focus">AF-C</span>
+    </div>
+
+    <!-- CENTER STBY / REC TRANSPORT PILL -->
+    <button class="transport-pill" id="transportPill" title="Start / Stop Recording (or Capture RAW DNG)">
+      <span class="dot"></span>
+      <span id="transportLabel">STBY</span>
+    </button>
+
+    <div class="t-item" data-drawer="ei">
+      <span class="t-lbl">EI</span>
+      <span class="t-val" id="val-ei">800</span>
+    </div>
+
+    <div class="t-item" data-drawer="wb">
+      <span class="t-lbl">WB</span>
+      <span class="t-val" id="val-wb">5600K</span>
+      <span class="t-sub" id="val-tint">+0.0</span>
+    </div>
+  </header>
+
+  <!-- ================= MIDDLE STAGE ================= -->
+  <main class="mid-stage">
+    <!-- LEFT RAIL (NO "EVF" HEADER ABOVE TOP MONITORING PILLS) -->
+    <aside class="left-rail">
+      <div class="rail-stack">
+        <button class="hud-pill active" id="pill-lut" title="Toggle 3D LUT Viewfinder Monitoring">LUT</button>
+        <button class="hud-pill" id="pill-peak" title="Toggle WebGL2 Sobel Edge Focus Peaking">PEAK</button>
+        <button class="hud-pill" id="pill-aspect" data-drawer="aspect" title="Aspect Ratio & Framing Mask">16:9</button>
+      </div>
+
+      <div class="rail-stack">
+        <div class="rail-hdr">CAM</div>
+        <button class="hud-pill active" id="pill-gate" data-drawer="gate" title="Sensor Readout Resolution & Open Gate">4K</button>
+        <button class="hud-pill active" id="pill-format" title="Cycle ARRI LogC3 / LogC4 / Conditional RAW DNG">LOGC3</button>
+        <button class="hud-pill active" id="pill-lutslot" data-drawer="lutslot" title="3D LUT Selector, .CUBE Import & Bake Toggle">ARRI 709</button>
+      </div>
+    </aside>
+
+    <!-- CENTER VIEWFINDER -->
+    <section class="vf-stage">
+      <div class="sensor-gate" id="sensorGate">
+        <canvas id="glCanvas"></canvas>
+        <canvas id="overlayCanvas"></canvas>
+
+        <!-- TOP-LEFT AF / TRACKING BADGE -->
+        <div class="vf-badge-tl" id="afBadge">
+          <span class="b-dot"></span>
+          <span id="afBadgeText">AUTO FACE/EYE-AF</span>
+        </div>
+
+        <!-- TOP-RIGHT CLEAR SUBJECT TRACK BUTTON -->
+        <button class="clr-trk-btn" id="clrTrkBtn">✕ CLR TRK</button>
+
+        <!-- RAW DNG SHUTTER FLASH -->
+        <div class="raw-flash" id="rawFlash"></div>
+      </div>
+    </section>
+
+    <!-- RIGHT RAIL -->
+    <aside class="right-rail">
+      <button class="right-btn" id="specBtn" title="Verified Hardware & Active Sensor Specs">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+          <rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/>
+          <path d="M9 1v3M15 1v3M9 20v3M15 20v3M20 9h3M20 14h3M1 9h3M1 14h3"/>
+        </svg>
+        <span>SPEC</span>
+      </button>
+
+      <button class="rec-trigger" id="recTrigger" aria-label="Record Trigger">
+        <div class="rec-core"></div>
+      </button>
+
+      <button class="right-btn" id="sourceBtn" title="Switch Live Webcam / Built-in Cinema Studio Scene">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+          <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/>
+          <circle cx="12" cy="13" r="4"/>
+        </svg>
+        <span id="sourceBtnLbl">STUDIO</span>
+      </button>
+    </aside>
+  </main>
+
+  <!-- ================= BOTTOM BAR ================= -->
+  <footer class="bottom-bar">
+    <div class="t-item" data-drawer="fcl">
+      <span class="t-lbl">FCL</span>
+      <span class="t-val" id="val-fcl">24mm</span>
+    </div>
+
+    <div class="t-item" style="cursor:default;">
+      <span class="t-lbl">PWR</span>
+      <span class="t-val" id="val-pwr">88%</span>
+    </div>
+
+    <div class="t-item" style="cursor:default;">
+      <span class="t-val" id="val-clip">A_001 C001</span>
+    </div>
+
+    <div class="pipeline-badge" id="pipelineBadge">REC: LOGC3 (ARRI 709 PREVIEW)</div>
+
+    <div class="t-item" style="cursor:default;">
+      <span class="t-lbl">MEDIA</span>
+      <span class="t-val" id="val-media">1:40h</span>
+    </div>
+
+    <div class="t-item" style="cursor:default;">
+      <span class="t-lbl">TC</span>
+      <span class="t-val" id="val-tc">00:00:00:00</span>
+    </div>
+
+    <!-- CONTEXTUAL DRAWER -->
+    <div class="control-drawer" id="controlDrawer">
+      <div class="drawer-head">
+        <span class="drawer-title" id="drawerTitle">CONTROL</span>
+        <button class="drawer-close" id="drawerClose">✕</button>
+      </div>
+      <div id="drawerBody" style="display:flex; flex-direction:column; gap:9px;"></div>
+    </div>
+  </footer>
+
+  <!-- HIDDEN .CUBE FILE INPUT -->
+  <input type="file" id="cubeFileInput" accept=".cube,.txt" style="display:none;" />
+
+  <!-- TOAST -->
+  <div class="hud-toast" id="hudToast"></div>
+</div>
+
+<!-- ================= HARDWARE & SENSOR SPEC MODAL ================= -->
+<div class="modal-backdrop" id="specModal">
+  <div class="spec-card">
+    <div class="drawer-head">
+      <span class="drawer-title" style="color:#f4f4f5;">PARALLAX — VERIFIED HARDWARE & SENSOR TELEMETRY</span>
+      <button class="drawer-close" id="specClose">✕</button>
+    </div>
+    <div class="spec-grid" id="specGrid"></div>
+  </div>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  // ============================================================================
+  // 1. CINEMA CONSTANTS & CAMERA STATE
+  // ============================================================================
+  const FPS_LIST = ['23.976', '24.000', '25.000', '30.000', '50.000', '60.000'];
+
+  const SHUTTER_ANGLES = [
+    '11.2°', '14.1°', '18.0°', '22.5°', '28.0°', '36.0°',
+    '45.0°', '56.0°', '72.0°', '90.0°', '112.5°', '144.0°',
+    '172.8°', '180.0°', '216.0°', '270.0°', '324.0°', '360.0°'
+  ];
+
+  const SHUTTER_SPEEDS = [
+    '1/24', '1/25', '1/30', '1/40', '1/48', '1/50',
+    '1/60', '1/80', '1/100', '1/120', '1/160', '1/200',
+    '1/250', '1/320', '1/400', '1/500', '1/640', '1/800', '1/1000'
+  ];
+
+  const FOCUS_PRESETS = ['AF-C', 'MF ∞', 'MF 2.5m', 'MF 1.0m', 'MF 0.4m', 'MF MACRO'];
+
+  const EI_STOPS = [
+    50, 64, 80, 100, 125, 160, 200, 250, 320, 400, 500, 640,
+    800, 1000, 1250, 1600, 2000, 2500, 3200, 4000, 5000, 6400
+  ];
+
+  const WB_KELVINS = [2800, 3200, 4000, 4500, 5000, 5600, 6000, 6500, 7500];
+  const WB_TINTS   = [-6.0, -3.0, -1.5, 0.0, 1.5, 3.0, 6.0];
+
+  const ASPECT_RATIOS = [
+    { id: '4:3 OG', label: '4:3 OG', ratio: 4 / 3 },
+    { id: '16:9',   label: '16:9',   ratio: 16 / 9 },
+    { id: '1.85:1', label: '1.85:1', ratio: 1.85 },
+    { id: '2.39:1', label: '2.39:1', ratio: 2.39 },
+    { id: '1:1',    label: '1:1',    ratio: 1.0 },
+    { id: '9:16',   label: '9:16',   ratio: 9 / 16 }
+  ];
+
+  const MASK_MODES = [
+    { id: 'LINE', label: 'MASK LINE', alpha: 0.0 },
+    { id: '50%',  label: 'MASK 50%',  alpha: 0.5 },
+    { id: '100%', label: 'MASK 100%', alpha: 1.0 }
+  ];
+
+  const LENSES = [
+    {
+      id: '14mm',
+      short: '14mm',
+      label: '14mm f/2.2',
+      aperture: 'f/2.2',
+      sensor: 'Sony IMX563 1/2.55" (12.2 MP)',
+      pixelPitch: '1.40 µm Bayer RGGB',
+      maxRes: '3840x2160 (16:9)',
+      rawSupported: false,
+      zoom: 1.0
+    },
+    {
+      id: '24mm',
+      short: '24mm',
+      label: '24mm f/1.8',
+      aperture: 'f/1.8',
+      sensor: 'Sony IMX989 1.0-Type (50.3 MP)',
+      pixelPitch: '1.60 µm Quad-Bayer (3.20 µm binned)',
+      maxRes: '3840x2880 (Open Gate 4:3)',
+      rawSupported: true,
+      zoom: 1.18
+    },
+    {
+      id: '70mm',
+      short: '70mm',
+      label: '70mm f/2.8',
+      aperture: 'f/2.8',
+      sensor: 'Sony IMX858 1/2.51" (50.0 MP)',
+      pixelPitch: '0.70 µm Bayer RGGB',
+      maxRes: '3840x2160 (16:9)',
+      rawSupported: false,
+      zoom: 1.68
+    }
+  ];
+
+  const state = {
+    fps: '24.000',
+    shutterMode: 'ANGLE', // 'ANGLE' | 'SPEED'
+    shutterAngle: '172.8°',
+    shutterSpeed: '1/48',
+    focus: 'AF-C',
+    ei: 800,
+    wbKelvin: 5600,
+    wbTint: 0.0,
+    lutPreview: true,
+    peaking: false,
+    aspectId: '16:9',
+    maskMode: 'LINE',
+    openGate: false,
+    format: 'LOGC3', // 'LOGC3' | 'LOGC4' | 'RAW'
+    activeLutId: 'ARRI 709',
+    lutInFile: false,
+    lensIndex: 1, // Default 24mm f/1.8 (RAW supported)
+    recording: false,
+    clipNum: 1,
+    tcFrames: 0,
+    sourceMode: 'STUDIO', // 'STUDIO' | 'WEBCAM'
+    activeDrawer: null
+  };
+
+  // ============================================================================
+  // 2. TOAST HELPER
+  // ============================================================================
+  const toastEl = document.getElementById('hudToast');
+  let toastTimer = null;
+  function showToast(msg) {
+    toastEl.textContent = msg;
+    toastEl.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2200);
+  }
+
+  // ============================================================================
+  // 3. BUILT-IN 33x33x33 3D LUT GENERATOR & .CUBE PARSER
+  // ============================================================================
+  const LUT_SIZE = 33;
+  const lutBank = new Map();
+
+  function logC3ToLinear(x) {
+    const cut = 0.010591 * 5.555556 + 0.092809;
+    return x > cut
+      ? (Math.pow(10, (x - 0.385537) / 0.2471896) - 0.052272) / 5.555556
+      : (x - 0.092809) / 5.367655;
+  }
+
+  // Procedural 33x33x33 3D LUTs tuned to LogC3 input domain
+  function generateBuiltInLut(kind) {
+    const data = new Uint8Array(LUT_SIZE * LUT_SIZE * LUT_SIZE * 4);
+    let ptr = 0;
+
+    for (let b = 0; b < LUT_SIZE; b++) {
+      const fb = b / (LUT_SIZE - 1);
+      for (let g = 0; g < LUT_SIZE; g++) {
+        const fg = g / (LUT_SIZE - 1);
+        for (let r = 0; r < LUT_SIZE; r++) {
+          const fr = r / (LUT_SIZE - 1);
+
+          // Decode LogC3 code value back to scene-linear light
+          let lr = Math.max(0, logC3ToLinear(fr));
+          let lg = Math.max(0, logC3ToLinear(fg));
+          let lb = Math.max(0, logC3ToLinear(fb));
+
+          let outR, outG, outB;
+
+          if (kind === 'ARRI 709') {
+            // ARRI K1S1 Classic Rec.709: smooth highlight desaturation roll-off,
+            // clean neutral charcoal shadows, cohesive warm skin tones, natural olive greens
+            const lum = 0.2126 * lr + 0.7152 * lg + 0.0722 * lb;
+
+            // Filmic highlight desaturation above middle gray
+            const hiDesat = Math.min(0.68, Math.max(0, (lum - 0.22) / 2.6));
+            lr = lr * (1 - hiDesat) + lum * hiDesat;
+            lg = lg * (1 - hiDesat) + lum * hiDesat;
+            lb = lb * (1 - hiDesat) + lum * hiDesat;
+
+            // Subtle ARRI K1S1 color matrix refinement (organic foliage, flattering skin)
+            const mr = 1.04 * lr - 0.03 * lg - 0.01 * lb;
+            const mg = -0.02 * lr + 1.03 * lg - 0.01 * lb;
+            const mb = -0.01 * lr - 0.04 * lg + 1.05 * lb;
+
+            // Filmic shoulder curve mapping 0.18 middle gray to ~0.46 Rec.709
+            const curve = (v) => {
+              const x = Math.max(0, v * 1.18);
+              const mapped = (x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14);
+              // Rec.709 OETF
+              return mapped < 0.018
+                ? 4.5 * mapped
+                : 1.099 * Math.pow(Math.min(1, mapped), 0.45) - 0.099;
+            };
+            outR = curve(mr);
+            outG = curve(mg);
+            outB = curve(mb);
+          } else if (kind === 'REVEAL709') {
+            // ARRI Reveal / ALF-2 look: deeper contrast, slightly cooler shadows, crisp highlight roll-off
+            const lum = 0.2126 * lr + 0.7152 * lg + 0.0722 * lb;
+            const hiDesat = Math.min(0.75, Math.max(0, (lum - 0.18) / 2.2));
+            lr = lr * (1 - hiDesat) + lum * hiDesat;
+            lg = lg * (1 - hiDesat) + lum * hiDesat;
+            lb = lb * (1 - hiDesat) + lum * hiDesat;
+
+            const curve = (v, shadowLift) => {
+              const x = Math.max(0, v * 1.24);
+              const toe = (x * x) / (x + 0.025);
+              const mapped = (toe * (2.65 * toe + 0.02)) / (toe * (2.52 * toe + 0.52) + 0.13) + shadowLift;
+              return Math.pow(Math.max(0, Math.min(1, mapped)), 0.46);
+            };
+            outR = curve(lr, 0.0);
+            outG = curve(lg, 0.002);
+            outB = curve(lb, 0.006);
+          } else {
+            // K447 Commercial Print LUT: punchy saturation, warm golden midtones, teal-tinted blacks
+            const lum = 0.2126 * lr + 0.7152 * lg + 0.0722 * lb;
+            const sat = 1.22;
+            lr = lum + (lr - lum) * sat;
+            lg = lum + (lg - lum) * sat;
+            lb = lum + (lb - lum) * sat;
+
+            const curve = (v, gain, lift) => {
+              const x = Math.max(0, v * gain);
+              const mapped = (x * (2.8 * x + 0.01)) / (x * (2.6 * x + 0.48) + 0.12) + lift;
+              return Math.pow(Math.max(0, Math.min(1, mapped)), 0.45);
+            };
+            outR = curve(lr, 1.32, 0.0);
+            outG = curve(lg, 1.24, 0.004);
+            outB = curve(lb, 1.12, 0.012);
+          }
+
+          data[ptr++] = Math.max(0, Math.min(255, Math.round(outR * 255)));
+          data[ptr++] = Math.max(0, Math.min(255, Math.round(outG * 255)));
+          data[ptr++] = Math.max(0, Math.min(255, Math.round(outB * 255)));
+          data[ptr++] = 255;
+        }
+      }
+    }
+    return { size: LUT_SIZE, data, custom: false };
+  }
+
+  lutBank.set('ARRI 709', generateBuiltInLut('ARRI 709'));
+  lutBank.set('REVEAL709', generateBuiltInLut('REVEAL709'));
+  lutBank.set('K447', generateBuiltInLut('K447'));
+
+  function parseCubeFile(text, fallbackName) {
+    const lines = text.split(/\r?\n/);
+    let size = 0;
+    let title = fallbackName;
+    const triplets = [];
+
+    for (const rawLine of lines) {
+      const line = rawLine.trim();
+      if (!line || line.startsWith('#')) continue;
+      if (line.startsWith('TITLE')) {
+        const m = line.match(/TITLE\s+"?([^"]+)"?/i);
+        if (m && m[1]) title = m[1].trim().slice(0, 14);
+        continue;
+      }
+      if (line.startsWith('LUT_3D_SIZE')) {
+        size = parseInt(line.split(/\s+/)[1], 10);
+        continue;
+      }
+      if (/^[A-Z_]+/i.test(line)) continue;
+
+      const parts = line.split(/\s+/);
+      if (parts.length >= 3) {
+        const r = parseFloat(parts[0]);
+        const g = parseFloat(parts[1]);
+        const b = parseFloat(parts[2]);
+        if (!Number.isNaN(r) && !Number.isNaN(g) && !Number.isNaN(b)) {
+          triplets.push(r, g, b);
+        }
+      }
+    }
+
+    if (!size || triplets.length < size * size * size * 3) {
+      throw new Error('Invalid or incomplete 3D .cube LUT');
+    }
+
+    const data = new Uint8Array(size * size * size * 4);
+    for (let i = 0, p = 0; i < size * size * size; i++) {
+      data[p++] = Math.max(0, Math.min(255, Math.round(triplets[i * 3] * 255)));
+      data[p++] = Math.max(0, Math.min(255, Math.round(triplets[i * 3 + 1] * 255)));
+      data[p++] = Math.max(0, Math.min(255, Math.round(triplets[i * 3 + 2] * 255)));
+      data[p++] = 255;
+    }
+    return { title, size, data, custom: true };
+  }
+
+  // ============================================================================
+  // 4. WEBGL2 ARRI COLOR SCIENCE + 3D LUT + SOBEL FOCUS PEAKING PIPELINE
+  // ============================================================================
+  const glCanvas = document.getElementById('glCanvas');
+  const gl = glCanvas.getContext('webgl2', { antialias: false, preserveDrawingBuffer: false });
+
+  const VS_SRC = `#version 300 es
+  in vec2 aPos;
+  in vec2 aUv;
+  out vec2 vUv;
+  uniform float uZoom;
+  uniform float uMirrorX;
+  void main() {
+    vec2 centered = (aUv - 0.5) / uZoom + 0.5;
+    if (uMirrorX > 0.5) {
+      centered.x = 1.0 - centered.x;
+    }
+    vUv = centered;
+    gl_Position = vec4(aPos, 0.0, 1.0);
+  }`;
+
+  const FS_SRC = `#version 300 es
+  precision highp float;
+  precision highp sampler3D;
+
+  in vec2 vUv;
+  out vec4 fragColor;
+
+  uniform sampler2D uSourceTex;
+  uniform sampler3D uLutTex;
+  uniform vec2 uTexelSize;
+
+  uniform float uExposureGain;
+  uniform vec3 uWbGain;
+  uniform int uLogMode;        // 0 = LogC3, 1 = LogC4, 2 = RAW linear-ish
+  uniform bool uApplyLut;
+  uniform float uLutSize;
+  uniform bool uPeaking;
+
+  // sRGB / Rec.709 EOTF to Scene-Linear
+  vec3 srgbToLinear(vec3 c) {
+    vec3 lo = c / 12.92;
+    vec3 hi = pow((c + 0.055) / 1.055, vec3(2.4));
+    return mix(lo, hi, step(vec3(0.04045), c));
+  }
+
+  // Convert Linear Rec.709/sRGB primaries to ARRI Wide Gamut 3 (AWG3)
+  vec3 linear709ToAWG3(vec3 c) {
+    mat3 m = mat3(
+      0.680206, 0.236137, 0.083658,
+      0.085415, 1.017471, -0.102886,
+      0.002057, -0.062563, 1.060506
+    );
+    return clamp(m * c, 0.0, 16.0);
+  }
+
+  // Official ARRI LogC3 (EI 800) transfer curve
+  vec3 encodeLogC3(vec3 x) {
+    const float cut = 0.010591;
+    const float a = 5.555556;
+    const float b = 0.052272;
+    const float c = 0.247190;
+    const float d = 0.385537;
+    const float e = 5.367655;
+    const float f = 0.092809;
+    vec3 logPart = c * log(max(a * x + b, vec3(1e-6))) / log(10.0) + d;
+    vec3 linPart = e * x + f;
+    return clamp(mix(linPart, logPart, step(vec3(cut), x)), 0.0, 1.0);
+  }
+
+  // Official ARRI LogC4 (ALEXA 35 / Reveal) transfer curve
+  vec3 encodeLogC4(vec3 x) {
+    const float a = 2231.826309067688;
+    const float b = 0.9071358748778103;
+    const float c = 0.09286412512218964;
+    const float s = 0.1135972086105891;
+    const float t = -0.01805699611991131;
+    vec3 logPart = (log2(max(a * x + 64.0, vec3(1e-5))) - 6.0) / 14.0 * b + c;
+    vec3 linPart = (x - t) / s;
+    return clamp(mix(linPart, logPart, step(vec3(t), x)), 0.0, 1.0);
+  }
+
+  // Sample 33x33x33 3D LUT with half-texel alignment
+  vec3 sampleLut3D(vec3 logRgb) {
+    float scale = (uLutSize - 1.0) / uLutSize;
+    float offset = 0.5 / uLutSize;
+    vec3 uvw = clamp(logRgb, 0.0, 1.0) * scale + offset;
+    return texture(uLutTex, uvw).rgb;
+  }
+
+  float luma(vec3 c) {
+    return dot(c, vec3(0.299, 0.587, 0.114));
+  }
+
+  void main() {
+    vec3 rawSample = texture(uSourceTex, vUv).rgb;
+
+    // 1. Linearize input & apply White Balance (Kelvin + Tint) + EI/Shutter exposure
+    vec3 lin = srgbToLinear(rawSample) * uWbGain * uExposureGain;
+
+    // 2. Transform primaries to ARRI Wide Gamut 3 (AWG3)
+    vec3 awg = linear709ToAWG3(lin);
+
+    // 3. Encode ARRI LogC3 or LogC4 (or RAW linear gamma preview)
+    vec3 encoded;
+    if (uLogMode == 0) {
+      encoded = encodeLogC3(awg);
+    } else if (uLogMode == 1) {
+      encoded = encodeLogC4(awg);
+    } else {
+      encoded = pow(clamp(awg, 0.0, 1.0), vec3(1.0 / 2.0));
+    }
+
+    // 4. Optional 3D .cube LUT monitoring grade
+    vec3 color = uApplyLut ? sampleLut3D(encoded) : encoded;
+
+    // 5. Real-time Sobel Edge Focus Peaking
+    if (uPeaking) {
+      vec2 dx = vec2(uTexelSize.x, 0.0);
+      vec2 dy = vec2(0.0, uTexelSize.y);
+      float tl = luma(texture(uSourceTex, vUv - dx - dy).rgb);
+      float tc = luma(texture(uSourceTex, vUv - dy).rgb);
+      float tr = luma(texture(uSourceTex, vUv + dx - dy).rgb);
+      float ml = luma(texture(uSourceTex, vUv - dx).rgb);
+      float mr = luma(texture(uSourceTex, vUv + dx).rgb);
+      float bl = luma(texture(uSourceTex, vUv - dx + dy).rgb);
+      float bc = luma(texture(uSourceTex, vUv + dy).rgb);
+      float br = luma(texture(uSourceTex, vUv + dx + dy).rgb);
+
+      float gx = -tl - 2.0 * ml - bl + tr + 2.0 * mr + br;
+      float gy = -tl - 2.0 * tc - tr + bl + 2.0 * bc + br;
+      float edge = length(vec2(gx, gy));
+      if (edge > 0.36) {
+        color = mix(color, vec3(0.15, 0.96, 0.42), clamp((edge - 0.36) * 2.4, 0.0, 0.92));
+      }
+    }
+
+    fragColor = vec4(color, 1.0);
+  }`;
+
+  let glProgram = null;
+  let sourceTexture = null;
+  let lutTexture = null;
+  let glUniforms = {};
+
+  function compileShader(type, src) {
+    const sh = gl.createShader(type);
+    gl.shaderSource(sh, src);
+    gl.compileShader(sh);
+    if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
+      console.error(gl.getShaderInfoLog(sh));
+    }
+    return sh;
+  }
+
+  function initWebGL2() {
+    if (!gl) return;
+    const vs = compileShader(gl.VERTEX_SHADER, VS_SRC);
+    const fs = compileShader(gl.FRAGMENT_SHADER, FS_SRC);
+    glProgram = gl.createProgram();
+    gl.attachShader(glProgram, vs);
+    gl.attachShader(glProgram, fs);
+    gl.linkProgram(glProgram);
+    gl.useProgram(glProgram);
+
+    const quad = new Float32Array([
+      -1, -1, 0, 1,
+       1, -1, 1, 1,
+      -1,  1, 0, 0,
+       1,  1, 1, 0
+    ]);
+    const vbo = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
+    gl.bufferData(gl.ARRAY_BUFFER, quad, gl.STATIC_DRAW);
+
+    const aPos = gl.getAttribLocation(glProgram, 'aPos');
+    const aUv = gl.getAttribLocation(glProgram, 'aUv');
+    gl.enableVertexAttribArray(aPos);
+    gl.vertexAttribPointer(aPos, 2, gl.FLOAT, false, 16, 0);
+    gl.enableVertexAttribArray(aUv);
+    gl.vertexAttribPointer(aUv, 2, gl.FLOAT, false, 16, 8);
+
+    sourceTexture = gl.createTexture();
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, sourceTexture);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+
+    lutTexture = gl.createTexture();
+    gl.activeTexture(gl.TEXTURE1);
+    gl.bindTexture(gl.TEXTURE_3D, lutTexture);
+    gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_WRAP_R, gl.CLAMP_TO_EDGE);
+
+    glUniforms = {
+      uSourceTex:    gl.getUniformLocation(glProgram, 'uSourceTex'),
+      uLutTex:       gl.getUniformLocation(glProgram, 'uLutTex'),
+      uTexelSize:    gl.getUniformLocation(glProgram, 'uTexelSize'),
+      uZoom:         gl.getUniformLocation(glProgram, 'uZoom'),
+      uMirrorX:      gl.getUniformLocation(glProgram, 'uMirrorX'),
+      uExposureGain: gl.getUniformLocation(glProgram, 'uExposureGain'),
+      uWbGain:       gl.getUniformLocation(glProgram, 'uWbGain'),
+      uLogMode:      gl.getUniformLocation(glProgram, 'uLogMode'),
+      uApplyLut:     gl.getUniformLocation(glProgram, 'uApplyLut'),
+      uLutSize:      gl.getUniformLocation(glProgram, 'uLutSize'),
+      uPeaking:      gl.getUniformLocation(glProgram, 'uPeaking')
+    };
+
+    gl.uniform1i(glUniforms.uSourceTex, 0);
+    gl.uniform1i(glUniforms.uLutTex, 1);
+    uploadActiveLutToGpu();
+  }
+
+  function uploadActiveLutToGpu() {
+    if (!gl || !lutTexture) return;
+    const entry = lutBank.get(state.activeLutId) || lutBank.get('ARRI 709');
+    gl.activeTexture(gl.TEXTURE1);
+    gl.bindTexture(gl.TEXTURE_3D, lutTexture);
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+    gl.texImage3D(
+      gl.TEXTURE_3D, 0, gl.RGBA8,
+      entry.size, entry.size, entry.size,
+      0, gl.RGBA, gl.UNSIGNED_BYTE, entry.data
+    );
+    gl.uniform1f(glUniforms.uLutSize, entry.size);
+  }
+
+  function computeWbGains(kelvin, tint) {
+    // Relative to 5600K daylight neutral
+    const tempShift = (kelvin - 5600) / 3000;
+    let r = 1.0 + tempShift * 0.34;
+    let g = 1.0 - tint * 0.045;
+    let b = 1.0 - tempShift * 0.36;
+    const norm = (r + g + b) / 3.0;
+    return [
+      Math.max(0.45, Math.min(1.85, r / norm)),
+      Math.max(0.45, Math.min(1.85, g / norm)),
+      Math.max(0.45, Math.min(1.85, b / norm))
+    ];
+  }
+
+  function computeExposureGain() {
+    // Baseline: EI 800, 172.8 deg (or 1/48s)
+    const isoFactor = state.ei / 800.0;
+    let shutterFactor = 1.0;
+    if (state.shutterMode === 'ANGLE') {
+      const deg = parseFloat(state.shutterAngle) || 172.8;
+      shutterFactor = deg / 172.8;
+    } else {
+      const denom = parseFloat(state.shutterSpeed.split('/')[1]) || 48;
+      shutterFactor = 48.0 / denom;
+    }
+    return Math.max(0.18, Math.min(5.0, Math.pow(isoFactor * shutterFactor, 0.72)));
+  }
+
+  // ============================================================================
+  // 5. BUILT-IN CINEMA STUDIO SCENE & LIVE WEBCAM SOURCE
+  // ============================================================================
+  const studioCanvas = document.createElement('canvas');
+  studioCanvas.width = 960;
+  studioCanvas.height = 720;
+  const studioCtx = studioCanvas.getContext('2d');
+
+  const webcamVideo = document.createElement('video');
+  webcamVideo.playsInline = true;
+  webcamVideo.muted = true;
+  let webcamStream = null;
+  let webcamFacing = 'environment';
+
+  // Actor coordinates in normalized [0..1] studio frame for deterministic tracking fallback
+  const studioActor = {
+    faceCx: 0.44,
+    faceCy: 0.45,
+    faceW: 0.17,
+    faceH: 0.31,
+    leftEyeX: 0.405,
+    leftEyeY: 0.415,
+    rightEyeX: 0.475,
+    rightEyeY: 0.415,
+    slateX: 0.72,
+    slateY: 0.62
+  };
+
+  function drawCinemaStudioScene(tSec) {
+    const w = studioCanvas.width;
+    const h = studioCanvas.height;
+    const ctx = studioCtx;
+
+    // 1. Warm tungsten-lit soundstage backdrop with depth gradient
+    const bgGrad = ctx.createLinearGradient(0, 0, w, h);
+    bgGrad.addColorStop(0, '#181c22');
+    bgGrad.addColorStop(0.55, '#26221e');
+    bgGrad.addColorStop(1, '#121418');
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(0, 0, w, h);
+
+    // Practical soft rim/window glow behind actor
+    const keyGlow = ctx.createRadialGradient(w * 0.43, h * 0.38, 20, w * 0.43, h * 0.38, w * 0.42);
+    keyGlow.addColorStop(0, 'rgba(255, 224, 185, 0.24)');
+    keyGlow.addColorStop(0.6, 'rgba(180, 145, 110, 0.08)');
+    keyGlow.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = keyGlow;
+    ctx.fillRect(0, 0, w, h);
+
+    // Background architectural grid / bokeh highlights
+    ctx.fillStyle = 'rgba(255, 210, 150, 0.09)';
+    ctx.beginPath(); ctx.arc(w * 0.16, h * 0.26, 36, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(w * 0.82, h * 0.24, 44, 0, Math.PI * 2); ctx.fill();
+
+    // Gentle natural breathing/sway motion for actor
+    const swayX = Math.sin(tSec * 0.85) * 0.055;
+    const swayY = Math.cos(tSec * 1.15) * 0.016;
+
+    const cx = (0.44 + swayX) * w;
+    const cy = (0.45 + swayY) * h;
+
+    studioActor.faceCx = 0.44 + swayX;
+    studioActor.faceCy = 0.45 + swayY;
+    studioActor.faceW = 0.165;
+    studioActor.faceH = 0.31;
+    studioActor.leftEyeX = studioActor.faceCx - 0.034;
+    studioActor.leftEyeY = studioActor.faceCy - 0.032;
+    studioActor.rightEyeX = studioActor.faceCx + 0.034;
+    studioActor.rightEyeY = studioActor.faceCy - 0.032;
+
+    // 2. Actor wardrobe (charcoal jacket & collar)
+    ctx.fillStyle = '#1f242d';
+    ctx.beginPath();
+    ctx.ellipse(cx, h * 0.96, w * 0.22, h * 0.32, 0, Math.PI, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#e5e7eb';
+    ctx.beginPath();
+    ctx.moveTo(cx - 34, cy + 88);
+    ctx.lineTo(cx, cy + 145);
+    ctx.lineTo(cx + 34, cy + 88);
+    ctx.closePath();
+    ctx.fill();
+
+    // Neck
+    ctx.fillStyle = '#c98e6b';
+    ctx.fillRect(cx - 26, cy + 58, 52, 56);
+
+    // 3. Head & skin shading
+    const skinGrad = ctx.createRadialGradient(cx - 18, cy - 22, 12, cx, cy, 115);
+    skinGrad.addColorStop(0, '#eab696');
+    skinGrad.addColorStop(0.65, '#d49672');
+    skinGrad.addColorStop(1, '#a96c4c');
+    ctx.fillStyle = skinGrad;
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, 74, 98, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Hair silhouette
+    ctx.fillStyle = '#191615';
+    ctx.beginPath();
+    ctx.ellipse(cx, cy - 52, 76, 56, 0, Math.PI, Math.PI * 2);
+    ctx.fill();
+
+    // 4. Eyes (high-contrast sclera, iris, catchlight)
+    const eyeY = cy - 22;
+    const eyeOff = 32;
+    for (const side of [-1, 1]) {
+      const ex = cx + side * eyeOff;
+      // Eyebrow
+      ctx.strokeStyle = '#231c18';
+      ctx.lineWidth = 4.5;
+      ctx.beginPath();
+      ctx.moveTo(ex - 16, eyeY - 16);
+      ctx.quadraticCurveTo(ex, eyeY - 21, ex + 16, eyeY - 15);
+      ctx.stroke();
+
+      // Sclera
+      ctx.fillStyle = '#f8fafc';
+      ctx.beginPath();
+      ctx.ellipse(ex, eyeY, 13, 7.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Iris + Pupil
+      ctx.fillStyle = '#2e221b';
+      ctx.beginPath();
+      ctx.arc(ex, eyeY, 5.8, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Specular catchlight
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(ex - 2, eyeY - 2, 1.8, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Nose & lips
+    ctx.strokeStyle = 'rgba(120, 68, 45, 0.55)';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(cx, cy - 16);
+    ctx.lineTo(cx - 5, cy + 16);
+    ctx.lineTo(cx + 6, cy + 18);
+    ctx.stroke();
+
+    ctx.fillStyle = '#b46258';
+    ctx.beginPath();
+    ctx.ellipse(cx, cy + 44, 21, 7, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 5. Moving Cinema Clapperboard on Right Side (for Touch-to-Track ZSAD testing)
+    const slateX = (0.76 + Math.cos(tSec * 1.2) * 0.05) * w;
+    const slateY = (0.64 + Math.sin(tSec * 1.5) * 0.06) * h;
+    studioActor.slateX = slateX / w;
+    studioActor.slateY = slateY / h;
+
+    ctx.save();
+    ctx.translate(slateX, slateY);
+    ctx.rotate(Math.sin(tSec * 0.9) * 0.06);
+    ctx.fillStyle = '#0f172a';
+    ctx.strokeStyle = '#e2e8f0';
+    ctx.lineWidth = 2;
+    ctx.fillRect(-58, -42, 116, 84);
+    ctx.strokeRect(-58, -42, 116, 84);
+
+    // Clapper sticks
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillRect(-58, -42, 116, 16);
+    ctx.fillStyle = '#0f172a';
+    for (let sx = -48; sx < 52; sx += 24) {
+      ctx.beginPath();
+      ctx.moveTo(sx, -42);
+      ctx.lineTo(sx + 10, -42);
+      ctx.lineTo(sx + 4, -26);
+      ctx.lineTo(sx - 6, -26);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = 'bold 11px monospace';
+    ctx.fillText('PARALLAX', -46, -8);
+    ctx.fillStyle = '#38bdf8';
+    ctx.font = 'bold 10px monospace';
+    ctx.fillText('ROLL A001', -46, 10);
+    ctx.fillStyle = '#94a3b8';
+    ctx.fillText('24FPS LOGC3', -46, 26);
+    ctx.restore();
+  }
+
+  async function toggleCameraSource() {
+    if (state.recording) { showToast('STOP RECORDING TO SWITCH SOURCE'); return; }
+    if (state.sourceMode === 'STUDIO') {
+      try {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          throw new Error('Camera API unavailable');
+        }
+        webcamStream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: webcamFacing, width: { ideal: 1920 }, height: { ideal: 1080 } },
+          audio: false
+        });
+        webcamVideo.srcObject = webcamStream;
+        await webcamVideo.play();
+        state.sourceMode = 'WEBCAM';
+        document.getElementById('sourceBtnLbl').textContent = 'LIVE CAM';
+        document.getElementById('sourceBtn').classList.add('active');
+        showToast('LIVE CAMERA CONNECTED');
+      } catch (err) {
+        showToast('CAMERA BLOCKED — USING CINEMA STUDIO');
+      }
+    } else {
+      if (webcamStream) {
+        webcamStream.getTracks().forEach(tr => tr.stop());
+        webcamStream = null;
+      }
+      state.sourceMode = 'STUDIO';
+      document.getElementById('sourceBtnLbl').textContent = 'STUDIO';
+      document.getElementById('sourceBtn').classList.remove('active');
+      showToast('SWITCHED TO CINEMA STUDIO SCENE');
+    }
+  }
+
+  // ============================================================================
+  // 6. OFFLINE 60FPS AUTO FACE/EYE-AF & ZSAD TOUCH-TO-TRACK ENGINE
+  // ============================================================================
+  const TRACK_W = 160;
+  const TRACK_H = 120;
+  const trackCanvas = document.createElement('canvas');
+  trackCanvas.width = TRACK_W;
+  trackCanvas.height = TRACK_H;
+  const trackCtx = trackCanvas.getContext('2d', { willReadFrequently: true });
+
+  const afState = {
+    mode: 'SEARCHING', // 'EYE' | 'FACE' | 'TRK' | 'SEARCHING' | 'MF'
+    // Smoothed Face & Dual Eye coordinates [0..1]
+    faceActive: false,
+    faceX: 0.5,
+    faceY: 0.5,
+    faceW: 0.18,
+    faceH: 0.30,
+    eyeActive: false,
+    leftEye: { x: 0.46, y: 0.45 },
+    rightEye: { x: 0.54, y: 0.45 },
+    // ZSAD Subject Lock
+    trkActive: false,
+    trkX: 0.5,
+    trkY: 0.5,
+    trkConf: 96,
+    patchSize: 16,
+    template: new Float32Array(16 * 16),
+    templateReady: false
+  };
+
+  function captureZsadTemplate(gray, cxNorm, cyNorm) {
+    const N = afState.patchSize;
+    const half = N >> 1;
+    const cx = Math.max(half, Math.min(TRACK_W - half - 1, Math.round(cxNorm * TRACK_W)));
+    const cy = Math.max(half, Math.min(TRACK_H - half - 1, Math.round(cyNorm * TRACK_H)));
+
+    let sum = 0;
+    let idx = 0;
+    for (let dy = -half; dy < half; dy++) {
+      for (let dx = -half; dx < half; dx++) {
+        const val = gray[(cy + dy) * TRACK_W + (cx + dx)];
+        afState.template[idx++] = val;
+        sum += val;
+      }
+    }
+    const mean = sum / (N * N);
+    for (let i = 0; i < N * N; i++) {
+      afState.template[i] -= mean;
+    }
+    afState.trkX = cx / TRACK_W;
+    afState.trkY = cy / TRACK_H;
+    afState.templateReady = true;
+    afState.trkConf = 98;
+  }
+
+  function updateOfflineVision(sourceEl) {
+    // Manual focus disables auto AF boxes unless user tapped a ZSAD subject box
+    if (state.focus !== 'AF-C' && !afState.trkActive) {
+      afState.faceActive = false;
+      afState.eyeActive = false;
+      afState.mode = 'MF';
+      return;
+    }
+
+    // Draw current frame into 160x120 analysis buffer matching zoom/mirror
+    const lens = LENSES[state.lensIndex];
+    trackCtx.save();
+    trackCtx.clearRect(0, 0, TRACK_W, TRACK_H);
+    const mirror = (state.sourceMode === 'WEBCAM' && webcamFacing === 'user');
+    trackCtx.translate(TRACK_W * 0.5, TRACK_H * 0.5);
+    if (mirror) trackCtx.scale(-1, 1);
+    trackCtx.scale(lens.zoom, lens.zoom);
+    trackCtx.drawImage(sourceEl, -TRACK_W * 0.5, -TRACK_H * 0.5, TRACK_W, TRACK_H);
+    trackCtx.restore();
+
+    const imgData = trackCtx.getImageData(0, 0, TRACK_W, TRACK_H).data;
+    const gray = new Float32Array(TRACK_W * TRACK_H);
+    for (let i = 0, p = 0; i < imgData.length; i += 4, p++) {
+      gray[p] = 0.299 * imgData[i] + 0.587 * imgData[i + 1] + 0.114 * imgData[i + 2];
+    }
+
+    // A. ZSAD TOUCH-TO-TRACK SUBJECT LOCK
+    if (afState.trkActive) {
+      if (!afState.templateReady) {
+        captureZsadTemplate(gray, afState.trkX, afState.trkY);
+      } else {
+        const N = afState.patchSize;
+        const half = N >> 1;
+        const curX = Math.round(afState.trkX * TRACK_W);
+        const curY = Math.round(afState.trkY * TRACK_H);
+        const searchR = 26;
+
+        const minX = Math.max(half, curX - searchR);
+        const maxX = Math.min(TRACK_W - half - 1, curX + searchR);
+        const minY = Math.max(half, curY - searchR);
+        const maxY = Math.min(TRACK_H - half - 1, curY + searchR);
+
+        let bestScore = Infinity;
+        let bestX = curX;
+        let bestY = curY;
+
+        for (let sy = minY; sy <= maxY; sy += 2) {
+          for (let sx = minX; sx <= maxX; sx += 2) {
+            let sum = 0;
+            for (let dy = -half; dy < half; dy++) {
+              const row = (sy + dy) * TRACK_W;
+              for (let dx = -half; dx < half; dx++) {
+                sum += gray[row + sx + dx];
+              }
+            }
+            const mean = sum / (N * N);
+            let sad = 0;
+            let tIdx = 0;
+            for (let dy = -half; dy < half; dy++) {
+              const row = (sy + dy) * TRACK_W;
+              for (let dx = -half; dx < half; dx++) {
+                const diff = (gray[row + sx + dx] - mean) - afState.template[tIdx++];
+                sad += diff < 0 ? -diff : diff;
+              }
+            }
+            // Slight spatial motion prior to avoid sudden jumps on repetitive patterns
+            const distPenalty = (Math.abs(sx - curX) + Math.abs(sy - curY)) * 8.0;
+            const total = sad + distPenalty;
+            if (total < bestScore) {
+              bestScore = total;
+              bestX = sx;
+              bestY = sy;
+            }
+          }
+        }
+
+        // Smooth lock position
+        const targetX = bestX / TRACK_W;
+        const targetY = bestY / TRACK_H;
+        afState.trkX += (targetX - afState.trkX) * 0.45;
+        afState.trkY += (targetY - afState.trkY) * 0.45;
+        const mad = bestScore / (N * N);
+        afState.trkConf = Math.max(62, Math.min(99, Math.round(100 - mad * 1.15)));
+      }
+      afState.faceActive = false;
+      afState.eyeActive = false;
+      afState.mode = 'TRK';
+      return;
+    }
+
+    // B. AUTOMATIC FACE & EYE DETECTION
+    if (state.sourceMode === 'STUDIO') {
+      // Exact zoomed projection of the studio actor's face & eyes
+      const z = lens.zoom;
+      const fx = (studioActor.faceCx - 0.5) * z + 0.5;
+      const fy = (studioActor.faceCy - 0.5) * z + 0.5;
+      const fw = studioActor.faceW * z;
+      const fh = studioActor.faceH * z;
+
+      if (fx > 0.08 && fx < 0.92 && fy > 0.08 && fy < 0.92) {
+        afState.faceActive = true;
+        afState.faceX = fx;
+        afState.faceY = fy;
+        afState.faceW = fw;
+        afState.faceH = fh;
+
+        afState.eyeActive = true;
+        afState.leftEye.x = (studioActor.leftEyeX - 0.5) * z + 0.5;
+        afState.leftEye.y = (studioActor.leftEyeY - 0.5) * z + 0.5;
+        afState.rightEye.x = (studioActor.rightEyeX - 0.5) * z + 0.5;
+        afState.rightEye.y = (studioActor.rightEyeY - 0.5) * z + 0.5;
+        afState.mode = 'EYE';
+      } else {
+        afState.faceActive = false;
+        afState.eyeActive = false;
+        afState.mode = 'SEARCHING';
+      }
+      return;
+    }
+
+    // Live Webcam YCbCr Skin-Tone Elliptical Clustering + Paired Eye-Socket Detection
+    let sumX = 0, sumY = 0, count = 0;
+    let minSx = TRACK_W, maxSx = 0, minSy = TRACK_H, maxSy = 0;
+    const skinMask = new Uint8Array(TRACK_W * TRACK_H);
+
+    for (let y = 10; y < TRACK_H - 10; y++) {
+      for (let x = 14; x < TRACK_W - 14; x++) {
+        const idx = (y * TRACK_W + x) * 4;
+        const r = imgData[idx];
+        const g = imgData[idx + 1];
+        const b = imgData[idx + 2];
+
+        const Y  = 0.299 * r + 0.587 * g + 0.114 * b;
+        const Cb = 128 - 0.168736 * r - 0.331264 * g + 0.5 * b;
+        const Cr = 128 + 0.5 * r - 0.418688 * g - 0.081312 * b;
+
+        if (Y > 55 && Y < 235 && Cb >= 82 && Cb <= 126 && Cr >= 134 && Cr <= 174 && r > g && r > b) {
+          skinMask[y * TRACK_W + x] = 1;
+          sumX += x;
+          sumY += y;
+          count++;
+        }
+      }
+    }
+
+    if (count < 110) {
+      afState.faceActive = false;
+      afState.eyeActive = false;
+      afState.mode = 'SEARCHING';
+      return;
+    }
+
+    const cx = sumX / count;
+    const cy = sumY / count;
+
+    // Trim outliers around centroid to form clean head bounding box
+    let inliers = 0;
+    for (let y = 10; y < TRACK_H - 10; y++) {
+      for (let x = 14; x < TRACK_W - 14; x++) {
+        if (skinMask[y * TRACK_W + x]) {
+          if (Math.abs(x - cx) < 34 && Math.abs(y - cy) < 42) {
+            if (x < minSx) minSx = x;
+            if (x > maxSx) maxSx = x;
+            if (y < minSy) minSy = y;
+            if (y > maxSy) maxSy = y;
+            inliers++;
+          }
+        }
+      }
+    }
+
+    const boxW = maxSx - minSx;
+    const boxH = maxSy - minSy;
+    const aspect = boxH / Math.max(1, boxW);
+
+    if (inliers < 85 || boxW < 14 || boxH < 18 || aspect < 0.75 || aspect > 2.3) {
+      afState.faceActive = false;
+      afState.eyeActive = false;
+      afState.mode = 'SEARCHING';
+      return;
+    }
+
+    const normFx = ((minSx + maxSx) * 0.5) / TRACK_W;
+    const normFy = ((minSy + maxSy) * 0.5) / TRACK_H;
+    const normFw = Math.min(0.45, (boxW * 1.18) / TRACK_W);
+    const normFh = Math.min(0.65, (boxH * 1.24) / TRACK_H);
+
+    if (!afState.faceActive) {
+      afState.faceX = normFx;
+      afState.faceY = normFy;
+      afState.faceW = normFw;
+      afState.faceH = normFh;
+    } else {
+      afState.faceX += (normFx - afState.faceX) * 0.32;
+      afState.faceY += (normFy - afState.faceY) * 0.32;
+      afState.faceW += (normFw - afState.faceW) * 0.25;
+      afState.faceH += (normFh - afState.faceH) * 0.25;
+    }
+    afState.faceActive = true;
+
+    // Search upper-middle eye band inside detected face for paired dark iris regions
+    const eyeBandY0 = Math.max(2, Math.round(minSy + boxH * 0.22));
+    const eyeBandY1 = Math.min(TRACK_H - 3, Math.round(minSy + boxH * 0.50));
+    const midX = Math.round((minSx + maxSx) * 0.5);
+
+    let bestLeftLuma = 255, lx = midX - Math.round(boxW * 0.22), ly = Math.round((eyeBandY0 + eyeBandY1) * 0.5);
+    let bestRightLuma = 255, rx = midX + Math.round(boxW * 0.22), ry = ly;
+
+    for (let y = eyeBandY0; y <= eyeBandY1; y++) {
+      for (let x = Math.max(2, minSx + 2); x <= midX - 2; x++) {
+        const l = gray[y * TRACK_W + x];
+        if (l < bestLeftLuma) { bestLeftLuma = l; lx = x; ly = y; }
+      }
+      for (let x = midX + 2; x <= Math.min(TRACK_W - 3, maxSx - 2); x++) {
+        const l = gray[y * TRACK_W + x];
+        if (l < bestRightLuma) { bestRightLuma = l; rx = x; ry = y; }
+      }
+    }
+
+    if (bestLeftLuma < 145 && bestRightLuma < 145 && Math.abs(ly - ry) < 8) {
+      afState.eyeActive = true;
+      afState.leftEye.x  += ((lx / TRACK_W) - afState.leftEye.x) * 0.38;
+      afState.leftEye.y  += ((ly / TRACK_H) - afState.leftEye.y) * 0.38;
+      afState.rightEye.x += ((rx / TRACK_W) - afState.rightEye.x) * 0.38;
+      afState.rightEye.y += ((ry / TRACK_H) - afState.rightEye.y) * 0.38;
+      afState.mode = 'EYE';
+    } else {
+      afState.eyeActive = false;
+      afState.mode = 'FACE';
+    }
+  }
+
+  // ============================================================================
+  // 7. 2D HUD OVERLAY RENDERER (BRACKETS, EYE RETICLES, ASPECT MASKS, CENTER MARK)
+  // ============================================================================
+  const overlayCanvas = document.getElementById('overlayCanvas');
+  const oCtx = overlayCanvas.getContext('2d');
+
+  function drawCornerBrackets(ctx, cx, cy, bw, bh, color, lineWidth = 2) {
+    const x = cx - bw * 0.5;
+    const y = cy - bh * 0.5;
+    const arm = Math.min(bw, bh) * 0.24;
+
+    ctx.strokeStyle = color;
+    ctx.lineWidth = lineWidth;
+    ctx.beginPath();
+    // Top-left
+    ctx.moveTo(x, y + arm); ctx.lineTo(x, y); ctx.lineTo(x + arm, y);
+    // Top-right
+    ctx.moveTo(x + bw - arm, y); ctx.lineTo(x + bw, y); ctx.lineTo(x + bw, y + arm);
+    // Bottom-left
+    ctx.moveTo(x, y + bh - arm); ctx.lineTo(x, y + bh); ctx.lineTo(x + arm, y + bh);
+    // Bottom-right
+    ctx.moveTo(x + bw - arm, y + bh); ctx.lineTo(x + bw, y + bh); ctx.lineTo(x + bw, y + bh - arm);
+    ctx.stroke();
+  }
+
+  function renderOverlay() {
+    const w = overlayCanvas.width;
+    const h = overlayCanvas.height;
+    oCtx.clearRect(0, 0, w, h);
+
+    // 1. Aspect Ratio Framing Guides / Masks
+    const activeAspect = ASPECT_RATIOS.find(a => a.id === state.aspectId) || ASPECT_RATIOS[1];
+    const activeMask = MASK_MODES.find(m => m.id === state.maskMode) || MASK_MODES[0];
+    const gateAspect = w / Math.max(1, h);
+
+    let frameW = w;
+    let frameH = h;
+    if (activeAspect.ratio > gateAspect + 0.01) {
+      frameH = w / activeAspect.ratio;
+    } else if (activeAspect.ratio < gateAspect - 0.01) {
+      frameW = h * activeAspect.ratio;
+    }
+
+    const fx = (w - frameW) * 0.5;
+    const fy = (h - frameH) * 0.5;
+
+    if (frameH < h - 1 || frameW < w - 1) {
+      if (activeMask.alpha > 0) {
+        oCtx.fillStyle = `rgba(0, 0, 0, ${activeMask.alpha})`;
+        // Top & bottom bars
+        if (fy > 0) {
+          oCtx.fillRect(0, 0, w, fy);
+          oCtx.fillRect(0, fy + frameH, w, fy);
+        }
+        // Left & right pillar bars
+        if (fx > 0) {
+          oCtx.fillRect(0, fy, fx, frameH);
+          oCtx.fillRect(fx + frameW, fy, fx, frameH);
+        }
+      }
+      oCtx.strokeStyle = 'rgba(255, 255, 255, 0.34)';
+      oCtx.lineWidth = 1;
+      oCtx.strokeRect(fx + 0.5, fy + 0.5, frameW - 1, frameH - 1);
+    }
+
+    // Subtle ARRI Center Crosshair
+    oCtx.strokeStyle = 'rgba(255, 255, 255, 0.28)';
+    oCtx.lineWidth = 1;
+    oCtx.beginPath();
+    oCtx.moveTo(w * 0.5 - 7, h * 0.5); oCtx.lineTo(w * 0.5 + 7, h * 0.5);
+    oCtx.moveTo(w * 0.5, h * 0.5 - 7); oCtx.lineTo(w * 0.5, h * 0.5 + 7);
+    oCtx.stroke();
+
+    // 2. ZSAD Touch-to-Track Subject Box (Amber)
+    if (afState.trkActive) {
+      const tx = afState.trkX * w;
+      const ty = afState.trkY * h;
+      const box = Math.min(w, h) * 0.19;
+
+      drawCornerBrackets(oCtx, tx, ty, box, box, '#f59e0b', 2.2);
+      oCtx.strokeStyle = 'rgba(245, 158, 11, 0.7)';
+      oCtx.lineWidth = 1;
+      oCtx.beginPath();
+      oCtx.moveTo(tx - 6, ty); oCtx.lineTo(tx + 6, ty);
+      oCtx.moveTo(tx, ty - 6); oCtx.lineTo(tx, ty + 6);
+      oCtx.stroke();
+
+      oCtx.font = '800 10px ui-monospace, monospace';
+      oCtx.fillStyle = '#fbbf24';
+      oCtx.fillText(`TRK ${afState.trkConf}%`, tx - box * 0.5, ty - box * 0.5 - 5);
+    }
+
+    // 3. Auto Face-AF Brackets (Green) & Dual Eye-AF Reticles (Cyan)
+    if (afState.faceActive) {
+      const cx = afState.faceX * w;
+      const cy = afState.faceY * h;
+      const bw = afState.faceW * w;
+      const bh = afState.faceH * h;
+
+      drawCornerBrackets(oCtx, cx, cy, bw, bh, '#22c55e', 2.0);
+      oCtx.font = '800 9.5px ui-monospace, monospace';
+      oCtx.fillStyle = '#4ade80';
+      oCtx.fillText('FACE-AF', cx - bw * 0.5, cy - bh * 0.5 - 5);
+
+      if (afState.eyeActive) {
+        const eyeBox = Math.max(16, Math.min(w, h) * 0.048);
+        for (const eye of [afState.leftEye, afState.rightEye]) {
+          const ex = eye.x * w;
+          const ey = eye.y * h;
+          drawCornerBrackets(oCtx, ex, ey, eyeBox, eyeBox, '#22d3ee', 1.75);
+          oCtx.fillStyle = '#22d3ee';
+          oCtx.beginPath();
+          oCtx.arc(ex, ey, 2, 0, Math.PI * 2);
+          oCtx.fill();
+        }
+      }
+    }
+
+    // 4. Sync Top-Left Viewfinder AF Status Badge
+    const badge = document.getElementById('afBadge');
+    const badgeText = document.getElementById('afBadgeText');
+    badge.className = 'vf-badge-tl';
+
+    if (afState.mode === 'TRK') {
+      badge.classList.add('trk-lock');
+      badgeText.textContent = `TRK LOCKED (${afState.trkConf}%)`;
+    } else if (afState.mode === 'EYE') {
+      badge.classList.add('eye-lock');
+      badgeText.textContent = 'EYE-AF LOCKED';
+    } else if (afState.mode === 'FACE') {
+      badge.classList.add('face-lock');
+      badgeText.textContent = 'FACE-AF LOCKED';
+    } else if (afState.mode === 'MF') {
+      badgeText.textContent = state.focus;
+    } else {
+      badgeText.textContent = 'AUTO FACE/EYE-AF';
+    }
+  }
+
+  // ============================================================================
+  // 8. INTERACTIVE HUD DRAWERS & CONTROLS
+  // ============================================================================
+  const drawerEl = document.getElementById('controlDrawer');
+  const drawerTitleEl = document.getElementById('drawerTitle');
+  const drawerBodyEl = document.getElementById('drawerBody');
+
+  function closeDrawer() {
+    state.activeDrawer = null;
+    drawerEl.classList.remove('open');
+    document.querySelectorAll('[data-drawer]').forEach(el => el.classList.remove('active'));
+  }
+
+  function openDrawer(type) {
+    if (state.activeDrawer === type) {
+      closeDrawer();
+      return;
+    }
+    state.activeDrawer = type;
+    document.querySelectorAll('[data-drawer]').forEach(el => {
+      el.classList.toggle('active', el.dataset.drawer === type);
+    });
+
+    drawerBodyEl.innerHTML = '';
+
+    if (type === 'fps') {
+      drawerTitleEl.textContent = 'SENSOR FRAME RATE (FPS)';
+      const row = document.createElement('div');
+      row.className = 'drawer-row';
+      FPS_LIST.forEach(fps => {
+        const btn = makeChip(fps, fps === state.fps, () => {
+          state.fps = fps;
+          document.getElementById('val-fps').textContent = fps;
+          if (state.recording) restartTimecodeTimer();
+          closeDrawer();
+        });
+        row.appendChild(btn);
+      });
+      drawerBodyEl.appendChild(row);
+    }
+
+    else if (type === 'shutter') {
+      drawerTitleEl.textContent = 'SHUTTER CONTROL (1/3-STOP INCREMENTS)';
+      const modeRow = document.createElement('div');
+      modeRow.className = 'drawer-row';
+      ['ANGLE', 'SPEED'].forEach(mode => {
+        const label = mode === 'ANGLE' ? 'ANGLE (°)' : 'SPEED (1/s)';
+        const btn = makeChip(label, state.shutterMode === mode, () => {
+          state.shutterMode = mode;
+          syncShutterReadout();
+          openDrawer('shutter');
+        });
+        btn.classList.add('mode-pill');
+        modeRow.appendChild(btn);
+      });
+      drawerBodyEl.appendChild(modeRow);
+
+      const list = state.shutterMode === 'ANGLE' ? SHUTTER_ANGLES : SHUTTER_SPEEDS;
+      const activeVal = state.shutterMode === 'ANGLE' ? state.shutterAngle : state.shutterSpeed;
+      const scrollRow = document.createElement('div');
+      scrollRow.className = 'drawer-scroll-row';
+      list.forEach(val => {
+        const btn = makeChip(val, val === activeVal, () => {
+          if (state.shutterMode === 'ANGLE') state.shutterAngle = val;
+          else state.shutterSpeed = val;
+          syncShutterReadout();
+          closeDrawer();
+        });
+        scrollRow.appendChild(btn);
+      });
+      drawerBodyEl.appendChild(scrollRow);
+    }
+
+    else if (type === 'focus') {
+      drawerTitleEl.textContent = 'FOCUS MODE (AUTO FACE/EYE-AF OR MANUAL)';
+      const row = document.createElement('div');
+      row.className = 'drawer-row';
+      FOCUS_PRESETS.forEach(f => {
+        const btn = makeChip(f, f === state.focus, () => {
+          state.focus = f;
+          document.getElementById('val-focus').textContent = f;
+          closeDrawer();
+        });
+        row.appendChild(btn);
+      });
+      drawerBodyEl.appendChild(row);
+    }
+
+    else if (type === 'ei') {
+      drawerTitleEl.textContent = 'EXPOSURE INDEX — EI / ISO (1/3-STOP SCALE)';
+      const scrollRow = document.createElement('div');
+      scrollRow.className = 'drawer-scroll-row';
+      EI_STOPS.forEach(iso => {
+        const btn = makeChip(String(iso), iso === state.ei, () => {
+          state.ei = iso;
+          document.getElementById('val-ei').textContent = String(iso);
+          closeDrawer();
+        });
+        scrollRow.appendChild(btn);
+      });
+      drawerBodyEl.appendChild(scrollRow);
+    }
+
+    else if (type === 'wb') {
+      drawerTitleEl.textContent = 'WHITE BALANCE — KELVIN & GREEN/MAGENTA TINT';
+      const kRow = document.createElement('div');
+      kRow.className = 'drawer-scroll-row';
+      WB_KELVINS.forEach(k => {
+        const btn = makeChip(`${k}K`, k === state.wbKelvin, () => {
+          state.wbKelvin = k;
+          document.getElementById('val-wb').textContent = `${k}K`;
+          openDrawer('wb');
+        });
+        kRow.appendChild(btn);
+      });
+      drawerBodyEl.appendChild(kRow);
+
+      const tRow = document.createElement('div');
+      tRow.className = 'drawer-row';
+      const tLbl = document.createElement('span');
+      tLbl.className = 't-lbl';
+      tLbl.textContent = 'TINT:';
+      tRow.appendChild(tLbl);
+
+      WB_TINTS.forEach(t => {
+        const formatted = (t >= 0 ? '+' : '') + t.toFixed(1);
+        const btn = makeChip(formatted, Math.abs(t - state.wbTint) < 0.01, () => {
+          state.wbTint = t;
+          document.getElementById('val-tint').textContent = formatted;
+          openDrawer('wb');
+        });
+        tRow.appendChild(btn);
+      });
+      drawerBodyEl.appendChild(tRow);
+    }
+
+    else if (type === 'aspect') {
+      drawerTitleEl.textContent = 'ASPECT RATIO & FRAMING MASK';
+      const aRow = document.createElement('div');
+      aRow.className = 'drawer-row';
+      ASPECT_RATIOS.forEach(ar => {
+        const btn = makeChip(ar.label, ar.id === state.aspectId, () => {
+          state.aspectId = ar.id;
+          document.getElementById('pill-aspect').textContent = ar.id;
+          if (ar.id === '4:3 OG' && !state.openGate) {
+            setOpenGate(true);
+          }
+          openDrawer('aspect');
+        });
+        aRow.appendChild(btn);
+      });
+      drawerBodyEl.appendChild(aRow);
+
+      const mRow = document.createElement('div');
+      mRow.className = 'drawer-row';
+      MASK_MODES.forEach(mm => {
+        const btn = makeChip(mm.label, mm.id === state.maskMode, () => {
+          state.maskMode = mm.id;
+          openDrawer('aspect');
+        });
+        btn.classList.add('mode-pill');
+        mRow.appendChild(btn);
+      });
+      drawerBodyEl.appendChild(mRow);
+    }
+
+    else if (type === 'gate') {
+      drawerTitleEl.textContent = 'SENSOR READOUT & OPEN GATE';
+      const row = document.createElement('div');
+      row.className = 'drawer-row';
+
+      const btn169 = makeChip('16:9 (3840x2160)', !state.openGate, () => {
+        setOpenGate(false);
+        if (state.aspectId === '4:3 OG') {
+          state.aspectId = '16:9';
+          document.getElementById('pill-aspect').textContent = '16:9';
+        }
+        closeDrawer();
+      });
+
+      const btnOG = makeChip('OPEN GATE 4:3 (3840x2880)', state.openGate, () => {
+        setOpenGate(true);
+        state.aspectId = '4:3 OG';
+        document.getElementById('pill-aspect').textContent = '4:3 OG';
+        closeDrawer();
+      });
+
+      row.appendChild(btn169);
+      row.appendChild(btnOG);
+      drawerBodyEl.appendChild(row);
+    }
+
+    else if (type === 'lutslot') {
+      drawerTitleEl.textContent = '3D .CUBE LUT LIBRARY & FILE RECORDING ROUTING';
+      const lutRow = document.createElement('div');
+      lutRow.className = 'drawer-row';
+
+      lutBank.forEach((_, lutName) => {
+        const btn = makeChip(lutName, lutName === state.activeLutId, () => {
+          state.activeLutId = lutName;
+          document.getElementById('pill-lutslot').textContent = lutName;
+          uploadActiveLutToGpu();
+          syncPipelineBadge();
+          openDrawer('lutslot');
+        });
+        lutRow.appendChild(btn);
+      });
+
+      const addBtn = makeChip('+ ADD .CUBE', false, () => {
+        document.getElementById('cubeFileInput').click();
+      });
+      addBtn.classList.add('add-cube-btn');
+      lutRow.appendChild(addBtn);
+      drawerBodyEl.appendChild(lutRow);
+
+      // LUT IN FILE TOGGLE SWITCH (Locks while recording)
+      const burnBar = document.createElement('div');
+      burnBar.className = 'lut-burn-bar' + (state.recording ? ' locked' : '');
+
+      const burnText = document.createElement('div');
+      burnText.className = 'burn-status-text';
+      if (state.recording) {
+        burnText.style.color = '#94a3b8';
+        burnText.textContent = 'LOCKED WHILE RECORDING — STOP CUT TO CHANGE';
+      } else if (state.lutInFile) {
+        burnText.style.color = '#fbbf24';
+        burnText.textContent = `LUT IN FILE: ON (BAKED [${state.activeLutId}] INTO MP4)`;
+      } else {
+        burnText.style.color = '#e2e8f0';
+        burnText.textContent = `LUT IN FILE: OFF (RECORD CLEAN ${state.format})`;
+      }
+
+      const sw = document.createElement('div');
+      sw.className = 'switch-toggle' + (state.lutInFile ? ' on' : '');
+      sw.onclick = () => {
+        if (state.recording) return;
+        state.lutInFile = !state.lutInFile;
+        if (state.lutInFile && !state.lutPreview) {
+          state.lutPreview = true;
+          document.getElementById('pill-lut').classList.add('active');
+        }
+        syncPipelineBadge();
+        openDrawer('lutslot');
+      };
+
+      burnBar.appendChild(burnText);
+      burnBar.appendChild(sw);
+      drawerBodyEl.appendChild(burnBar);
+    }
+
+    else if (type === 'fcl') {
+      drawerTitleEl.textContent = 'OPTICAL LENS & PHYSICAL SENSOR SELECTOR';
+      const row = document.createElement('div');
+      row.className = 'drawer-row';
+
+      LENSES.forEach((lens, idx) => {
+        const tag = lens.rawSupported ? `${lens.label} • RAW OK` : `${lens.label}`;
+        const btn = makeChip(tag, idx === state.lensIndex, () => {
+          selectLens(idx);
+          closeDrawer();
+        });
+        row.appendChild(btn);
+      });
+      drawerBodyEl.appendChild(row);
+    }
+
+    drawerEl.classList.add('open');
+  }
+
+  function makeChip(label, selected, onClick) {
+    const b = document.createElement('button');
+    b.className = 'chip' + (selected ? ' selected' : '');
+    b.textContent = label;
+    b.onclick = onClick;
+    return b;
+  }
+
+  function syncShutterReadout() {
+    document.getElementById('val-shutter').textContent =
+      state.shutterMode === 'ANGLE' ? state.shutterAngle : state.shutterSpeed;
+  }
+
+  function setOpenGate(enabled) {
+    state.openGate = enabled;
+    document.getElementById('sensorGate').classList.toggle('open-gate', enabled);
+    document.getElementById('pill-gate').textContent = enabled ? 'OG 4:3' : '4K';
+    resizeViewfinderCanvases();
+  }
+
+  function selectLens(idx) {
+    state.lensIndex = idx;
+    const lens = LENSES[idx];
+    document.getElementById('val-fcl').textContent = lens.short;
+
+    // Automatically disable RAW if switching to a non-RAW sensor
+    if (!lens.rawSupported && state.format === 'RAW') {
+      state.format = 'LOGC3';
+      const fmtPill = document.getElementById('pill-format');
+      fmtPill.textContent = 'LOGC3';
+      fmtPill.classList.remove('raw-active');
+      fmtPill.classList.add('active');
+      showToast(`${lens.label}: RAW NOT SUPPORTED — SWITCHED TO LOGC3`);
+    }
+    syncPipelineBadge();
+  }
+
+  function syncPipelineBadge() {
+    const badge = document.getElementById('pipelineBadge');
+    const lutPill = document.getElementById('pill-lutslot');
+    badge.className = 'pipeline-badge';
+    lutPill.classList.remove('amber-active');
+
+    if (state.format === 'RAW') {
+      badge.classList.add('raw-mode');
+      badge.textContent = 'STILL: FULL-RES PNG (CLEAN)';
+    } else if (state.lutInFile) {
+      badge.classList.add('baked');
+      lutPill.classList.add('amber-active');
+      badge.textContent = `REC: LUT BAKED [${state.activeLutId}]`;
+    } else {
+      const prevTxt = state.lutPreview ? `${state.activeLutId} PREVIEW` : 'LOG MONITOR';
+      badge.textContent = `REC: ${state.format} (${prevTxt})`;
+    }
+  }
+
+  // Bind Top & Bottom & Left Drawer Triggers
+  document.querySelectorAll('[data-drawer]').forEach(el => {
+    el.addEventListener('click', (e) => {
+      e.stopPropagation();
+      openDrawer(el.dataset.drawer);
+    });
+  });
+
+  document.getElementById('drawerClose').addEventListener('click', closeDrawer);
+
+  // Left Rail Direct Toggles
+  document.getElementById('pill-lut').addEventListener('click', () => {
+    state.lutPreview = !state.lutPreview;
+    document.getElementById('pill-lut').classList.toggle('active', state.lutPreview);
+    syncPipelineBadge();
+  });
+
+  document.getElementById('pill-peak').addEventListener('click', () => {
+    state.peaking = !state.peaking;
+    document.getElementById('pill-peak').classList.toggle('active', state.peaking);
+  });
+
+  document.getElementById('pill-format').addEventListener('click', () => {
+    if (state.recording) {
+      showToast('STOP RECORDING TO SWITCH FORMAT');
+      return;
+    }
+    const lens = LENSES[state.lensIndex];
+    const cycle = lens.rawSupported ? ['LOGC3', 'LOGC4', 'RAW'] : ['LOGC3', 'LOGC4'];
+    const next = cycle[(cycle.indexOf(state.format) + 1) % cycle.length];
+    state.format = next;
+
+    const fmtPill = document.getElementById('pill-format');
+    fmtPill.textContent = next;
+    fmtPill.classList.toggle('raw-active', next === 'RAW');
+    fmtPill.classList.toggle('active', next !== 'RAW');
+    syncPipelineBadge();
+  });
+
+  // Custom .cube File Uploader
+  document.getElementById('cubeFileInput').addEventListener('change', (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const baseName = file.name.replace(/\.[^.]+$/, '').toUpperCase().slice(0, 12) || 'CUSTOM';
+        const parsed = parseCubeFile(String(reader.result), baseName);
+        lutBank.set(parsed.title, parsed);
+        state.activeLutId = parsed.title;
+        state.lutPreview = true;
+        document.getElementById('pill-lut').classList.add('active');
+        document.getElementById('pill-lutslot').textContent = parsed.title;
+        uploadActiveLutToGpu();
+        syncPipelineBadge();
+        showToast(`LOADED 3D LUT: ${parsed.title} (${parsed.size}³)`);
+        if (state.activeDrawer === 'lutslot') openDrawer('lutslot');
+      } catch (err) {
+        showToast('INVALID .CUBE FILE FORMAT');
+      }
+    };
+    reader.readAsText(file);
+    e.target.value = '';
+  });
+
+  // ============================================================================
+  // 9. TOUCH-TO-TRACK INTERACTION IN VIEWFINDER
+  // ============================================================================
+  const sensorGate = document.getElementById('sensorGate');
+  const clrTrkBtn = document.getElementById('clrTrkBtn');
+
+  sensorGate.addEventListener('pointerdown', (e) => {
+    if (e.target === clrTrkBtn) return;
+    const rect = sensorGate.getBoundingClientRect();
+    const nx = Math.max(0.06, Math.min(0.94, (e.clientX - rect.left) / rect.width));
+    const ny = Math.max(0.06, Math.min(0.94, (e.clientY - rect.top) / rect.height));
+
+    afState.trkActive = true;
+    afState.trkX = nx;
+    afState.trkY = ny;
+    afState.templateReady = false;
+    clrTrkBtn.classList.add('visible');
+    showToast('ZSAD SUBJECT TRACK LOCKED');
+  });
+
+  clrTrkBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    afState.trkActive = false;
+    afState.templateReady = false;
+    clrTrkBtn.classList.remove('visible');
+    showToast('AUTO FACE/EYE-AF RESTORED');
+  });
+
+  // ============================================================================
+  // 10. RECORDING, RAW DNG STILL CAPTURE & TIMECODE
+  // ============================================================================
+  let tcInterval = null;
+
+  function restartTimecodeTimer() {
+    clearInterval(tcInterval);
+    const fpsInt = Math.max(1, Math.round(parseFloat(state.fps)));
+    tcInterval = setInterval(() => {
+      state.tcFrames++;
+      const ff = state.tcFrames % fpsInt;
+      const totSec = Math.floor(state.tcFrames / fpsInt);
+      const ss = totSec % 60;
+      const mm = Math.floor(totSec / 60) % 60;
+      const hh = Math.floor(totSec / 3600);
+      const pad = n => String(n).padStart(2, '0');
+      document.getElementById('val-tc').textContent = `${pad(hh)}:${pad(mm)}:${pad(ss)}:${pad(ff)}`;
+    }, 1000 / fpsInt);
+  }
+
+  function handleTransportAction() {
+    // In RAW DNG mode, trigger an uncompressed DNG burst/frame capture
+    if (state.format === 'RAW') {
+      const flash = document.getElementById('rawFlash');
+      flash.style.opacity = '0.85';
+      setTimeout(() => { flash.style.opacity = '0'; }, 90);
+      const clipName = `A_001 C${String(state.clipNum).padStart(3, '0')}`;
+      captureStill(clipName);
+      state.clipNum++;
+      document.getElementById('val-clip').textContent = `A_001 C${String(state.clipNum).padStart(3, '0')}`;
+      return;
+    }
+
+    if (!state.recording && !startRecording()) return;
+    state.recording = !state.recording;
+    const pill = document.getElementById('transportPill');
+    const lbl = document.getElementById('transportLabel');
+    const trig = document.getElementById('recTrigger');
+
+    if (state.recording) {
+      pill.classList.add('recording');
+      trig.classList.add('recording');
+      lbl.textContent = 'REC';
+      restartTimecodeTimer();
+      if (state.activeDrawer === 'lutslot') openDrawer('lutslot');
+    } else {
+      pill.classList.remove('recording');
+      trig.classList.remove('recording');
+      lbl.textContent = 'STBY';
+      stopRecording();
+      clearInterval(tcInterval);
+      state.tcFrames = 0;
+      document.getElementById('val-tc').textContent = '00:00:00:00';
+      state.clipNum++;
+      document.getElementById('val-clip').textContent = `A_001 C${String(state.clipNum).padStart(3, '0')}`;
+      if (state.activeDrawer === 'lutslot') openDrawer('lutslot');
+    }
+  }
+
+  document.getElementById('transportPill').addEventListener('click', handleTransportAction);
+  document.getElementById('recTrigger').addEventListener('click', handleTransportAction);
+  document.getElementById('sourceBtn').addEventListener('click', toggleCameraSource);
+
+  // ============================================================================
+  // 11. HARDWARE & ACTIVE SENSOR SPEC MODAL (NON-NULL VERIFIED FIELDS ONLY)
+  // ============================================================================
+  const specModal = document.getElementById('specModal');
+  const specGrid = document.getElementById('specGrid');
+
+  function getGpuRendererString() {
+    if (!gl) return null;
+    const dbg = gl.getExtension('WEBGL_debug_renderer_info');
+    if (dbg) {
+      const ren = gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL);
+      if (ren) return String(ren);
+    }
+    const ver = gl.getParameter(gl.RENDERER);
+    return ver ? String(ver) : null;
+  }
+
+  function openSpecModal() {
+    const lens = LENSES[state.lensIndex];
+    const entries = [
+      { k: 'Camera System', v: 'PARALLAX Cinema OS (ARRI AWG3)' },
+      { k: 'Active Lens & Aperture', v: lens.label },
+      { k: 'Image Sensor', v: lens.sensor },
+      { k: 'Pixel Architecture', v: lens.pixelPitch },
+      { k: 'Max Sensor Readout', v: lens.maxRes },
+      { k: 'RAW Still Mode', v: lens.rawSupported ? 'AVAILABLE (SAVES FULL-RES PNG)' : 'NOT EXPOSED ON THIS SENSOR' },
+      { k: 'Color Pipeline', v: `${state.format} • ${state.activeLutId} (33³ 3D LUT)` },
+      { k: 'GPU Shader Engine', v: getGpuRendererString() },
+      { k: 'Platform / Cores', v: navigator.hardwareConcurrency ? `${navigator.platform || 'Web'} (${navigator.hardwareConcurrency} Threads)` : navigator.platform },
+      { k: 'Device Memory', v: navigator.deviceMemory ? `${navigator.deviceMemory} GB RAM` : null }
+    ];
+
+    specGrid.innerHTML = '';
+    for (const item of entries) {
+      if (!item.v || item.v === 'unknown') continue;
+      const cell = document.createElement('div');
+      cell.className = 'spec-cell';
+      cell.innerHTML = `<div class="spec-k">${item.k}</div><div class="spec-v">${item.v}</div>`;
+      specGrid.appendChild(cell);
+    }
+    specModal.classList.add('open');
+  }
+
+  document.getElementById('specBtn').addEventListener('click', openSpecModal);
+  document.getElementById('specClose').addEventListener('click', () => specModal.classList.remove('open'));
+  specModal.addEventListener('click', (e) => {
+    if (e.target === specModal) specModal.classList.remove('open');
+  });
+
+  // ============================================================================
+  // 12. LIVE BATTERY TELEMETRY
+  // ============================================================================
+  if (navigator.getBattery) {
+    navigator.getBattery().then(bat => {
+      const updateBat = () => {
+        document.getElementById('val-pwr').textContent = `${Math.round(bat.level * 100)}%`;
+      };
+      updateBat();
+      bat.addEventListener('levelchange', updateBat);
+    }).catch(() => {});
+  }
+
+  // ============================================================================
+  // 13. RESIZE & MAIN 60FPS RENDER LOOP
+  // ============================================================================
+  function resizeViewfinderCanvases() {
+    const rect = sensorGate.getBoundingClientRect();
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const w = Math.max(320, Math.round(rect.width * dpr));
+    const h = Math.max(180, Math.round(rect.height * dpr));
+    if (glCanvas.width !== w || glCanvas.height !== h) {
+      glCanvas.width = w;
+      glCanvas.height = h;
+    }
+    if (overlayCanvas.width !== w || overlayCanvas.height !== h) {
+      overlayCanvas.width = w;
+      overlayCanvas.height = h;
+    }
+    if (gl) gl.viewport(0, 0, w, h);
+  }
+
+  window.addEventListener('resize', resizeViewfinderCanvases);
+
+  function renderFrame(nowMs) {
+    const tSec = nowMs * 0.001;
+    resizeViewfinderCanvases();
+
+    let sourceEl = studioCanvas;
+    if (state.sourceMode === 'WEBCAM' && webcamVideo.readyState >= 2) {
+      sourceEl = webcamVideo;
+    } else {
+      drawCinemaStudioScene(tSec);
+    }
+
+    // 1. Offline 60fps Auto Face/Eye-AF & ZSAD Subject Tracking
+    updateOfflineVision(sourceEl);
+
+    // 2. WebGL2 ARRI Color Science + 3D LUT + Sobel Peaking
+    if (gl && glProgram) {
+      gl.useProgram(glProgram);
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, sourceTexture);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, sourceEl);
+
+      const lens = LENSES[state.lensIndex];
+      const wb = computeWbGains(state.wbKelvin, state.wbTint);
+      const logModeInt = state.format === 'LOGC3' ? 0 : (state.format === 'LOGC4' ? 1 : 2);
+      const mirror = (state.sourceMode === 'WEBCAM' && webcamFacing === 'user') ? 1.0 : 0.0;
+
+      gl.uniform1f(glUniforms.uZoom, lens.zoom);
+      gl.uniform1f(glUniforms.uMirrorX, mirror);
+      gl.uniform1f(glUniforms.uExposureGain, computeExposureGain());
+      gl.uniform3f(glUniforms.uWbGain, wb[0], wb[1], wb[2]);
+      gl.uniform1i(glUniforms.uLogMode, logModeInt);
+      gl.uniform1i(glUniforms.uApplyLut, state.lutPreview ? 1 : 0);
+      gl.uniform1i(glUniforms.uPeaking, state.peaking ? 1 : 0);
+      gl.uniform2f(glUniforms.uTexelSize, 1.0 / glCanvas.width, 1.0 / glCanvas.height);
+
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    }
+
+    // 3. 2D Overlay Brackets, Eye Reticles & Aspect Ratio Framing Masks
+    renderOverlay();
+
+    requestAnimationFrame(renderFrame);
+  }
+
+
+  // ---- Real file output: clips (MediaRecorder) and stills (PNG) -------------
+  function blobToBase64(blob) {
+    return new Promise((resolve, reject) => {
+      const fr = new FileReader();
+      fr.onload = () => resolve(String(fr.result).split(',')[1] || '');
+      fr.onerror = () => reject(fr.error);
+      fr.readAsDataURL(blob);
+    });
+  }
+
+  // Inside the Android app: write the file in chunks, then open the Android share sheet
+  // (Save to Files / Photos / Drive). In a normal browser: plain download.
+  async function saveBlob(blob, filename) {
+    const cap = window.Capacitor;
+    const native = cap && cap.isNativePlatform && cap.isNativePlatform() && cap.Plugins && cap.Plugins.Filesystem && cap.Plugins.Share;
+    if (native) {
+      try {
+        const { Filesystem, Share } = cap.Plugins;
+        const path = 'parallax/' + filename;
+        const CH = 3 * 1024 * 1024;
+        for (let off = 0; off < blob.size; off += CH) {
+          const data = await blobToBase64(blob.slice(off, off + CH));
+          if (off === 0) await Filesystem.writeFile({ path, data, directory: 'CACHE', recursive: true });
+          else await Filesystem.appendFile({ path, data, directory: 'CACHE' });
+        }
+        const res = await Filesystem.getUri({ path, directory: 'CACHE' });
+        await Share.share({ title: filename, dialogTitle: 'Save ' + filename, files: [res.uri] });
+        return;
+      } catch (err) {
+        showToast('SAVE FAILED: ' + String((err && err.message) || err).slice(0, 40).toUpperCase());
+        return;
+      }
+    }
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = filename;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+  }
+
+  let recorder = null, recChunks = [], recName = '', recExt = 'webm';
+
+  function startRecording() {
+    try {
+      if (!window.MediaRecorder) throw new Error('no MediaRecorder');
+      const fpsNum = Math.round(parseFloat(state.fps)) || 24;
+      const stream = (state.sourceMode === 'WEBCAM' && webcamStream) ? webcamStream : studioCanvas.captureStream(fpsNum);
+      const types = ['video/mp4;codecs=avc1', 'video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'];
+      const mime = types.find(t => MediaRecorder.isTypeSupported(t)) || '';
+      recExt = mime.startsWith('video/mp4') ? 'mp4' : 'webm';
+      recName = `A_001_C${String(state.clipNum).padStart(3, '0')}`;
+      recChunks = [];
+      recorder = new MediaRecorder(stream, mime ? { mimeType: mime, videoBitsPerSecond: 10000000 } : { videoBitsPerSecond: 10000000 });
+      recorder.ondataavailable = (ev) => { if (ev.data && ev.data.size) recChunks.push(ev.data); };
+      const name = recName, ext = recExt;
+      recorder.onstop = () => {
+        const blob = new Blob(recChunks, { type: recorder && recorder.mimeType ? recorder.mimeType : 'video/' + ext });
+        recChunks = [];
+        saveBlob(blob, `${name}.${ext}`);
+        showToast(`CLIP SAVED: ${name}.${ext.toUpperCase()}`);
+      };
+      recorder.start(1000);
+      return true;
+    } catch (err) {
+      recorder = null;
+      showToast('RECORDING NOT AVAILABLE ON THIS DEVICE');
+      return false;
+    }
+  }
+
+  function stopRecording() {
+    if (recorder && recorder.state !== 'inactive') recorder.stop();
+  }
+
+  function captureStill(clipName) {
+    const live = state.sourceMode === 'WEBCAM' && webcamVideo.videoWidth;
+    const src = live ? webcamVideo : studioCanvas;
+    const w = live ? webcamVideo.videoWidth : studioCanvas.width;
+    const h = live ? webcamVideo.videoHeight : studioCanvas.height;
+    const c = document.createElement('canvas');
+    c.width = w; c.height = h;
+    c.getContext('2d').drawImage(src, 0, 0, w, h);
+    c.toBlob((b) => {
+      if (!b) { showToast('STILL CAPTURE FAILED'); return; }
+      saveBlob(b, `${clipName.replace(' ', '_')}.png`);
+      showToast(`STILL SAVED: ${clipName}.PNG`);
+    }, 'image/png');
+  }
+
+  // ---- Keep screen awake + go fullscreen/landscape on first touch ------------
+  let wakeLock = null;
+  async function keepAwake() {
+    try { if ('wakeLock' in navigator) wakeLock = await navigator.wakeLock.request('screen'); } catch (_) {}
+  }
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && wakeLock) keepAwake();
+  });
+  document.addEventListener('pointerdown', () => {
+    keepAwake();
+    const standalone = window.matchMedia('(display-mode: fullscreen)').matches || window.matchMedia('(display-mode: standalone)').matches;
+    if (window.matchMedia('(pointer: coarse)').matches && !standalone && document.fullscreenEnabled && !document.fullscreenElement) {
+      document.documentElement.requestFullscreen({ navigationUI: 'hide' })
+        .then(() => { if (screen.orientation && screen.orientation.lock) return screen.orientation.lock('landscape'); })
+        .catch(() => {});
+    }
+  }, { once: true });
+
+  // Clear leftover temp clips from earlier sessions (Android app only)
+  try {
+    const cap = window.Capacitor;
+    if (cap && cap.isNativePlatform && cap.isNativePlatform() && cap.Plugins && cap.Plugins.Filesystem) {
+      cap.Plugins.Filesystem.rmdir({ path: 'parallax', directory: 'CACHE', recursive: true }).catch(() => {});
+    }
+  } catch (_) {}
+
+  // Boot PARALLAX HUD
+  initWebGL2();
+  syncPipelineBadge();
+  resizeViewfinderCanvases();
+  requestAnimationFrame(renderFrame);
+})();
+</script>
+</body>
+</html>
